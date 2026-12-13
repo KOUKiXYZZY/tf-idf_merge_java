@@ -1,0 +1,243 @@
+package jmerge;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.antlr.v4.runtime.ParserRuleContext;
+
+import jedit.FieldEdit;
+import jedit.JavaSource;
+import jedit.MethodEdit;
+import jedit.Node;
+import jedit.parser.JavaParser;
+
+/**
+ * 2 つの Java ソースを、メソッド・コンストラクタ・フィールドの単位で比べてマージする。
+ * 組ごとに takeLeft() / drop() を呼び、result() で right を土台にした結果を取り出す。
+ * 渡したソースは変更しない（そのときの text() を読み直して使う）。
+ */
+public final class MemberDiff {
+    final Options options;
+    private final String rightText;
+    final JavaSource left;
+    final JavaSource right;
+    final Regions leftRegions;
+    final Regions rightRegions;
+    final Map<String, int[]> rightClasses; // クラス名 → 最初の行と最後の行
+    private final List<MemberPair> pairs = new ArrayList<>();
+
+    private MemberDiff(JavaSource left, JavaSource right, Options options) {
+        this.options = options;
+        String leftText = left.text();
+        this.rightText = right.text();
+        this.left = parse(leftText);
+        this.right = parse(rightText);
+        this.leftRegions = Regions.parse(leftText);
+        this.rightRegions = Regions.parse(rightText);
+        this.rightClasses = classes(this.right);
+        pair(Member.collect(this.left), Member.collect(this.right));
+    }
+
+    public static MemberDiff of(JavaSource left, JavaSource right) {
+        return new MemberDiff(left, right, Options.defaults());
+    }
+
+    public static MemberDiff of(JavaSource left, JavaSource right, Options options) {
+        return new MemberDiff(left, right, options);
+    }
+
+    /** 禁止領域の印を、メンバーの直前に続くコメントとして扱わないようにして解析する。 */
+    static JavaSource parse(String text) {
+        JavaSource source = JavaSource.parse(text);
+        source.detachComments(Regions::isMarker);
+        return source;
+    }
+
+    private void pair(List<Member> lefts, List<Member> rights) {
+        Map<String, Member> byKey = new HashMap<>();
+        for (Member r : rights) {
+            if (r.kind == Kind.FIELD) {
+                r.names.forEach(n -> byKey.putIfAbsent(r.classPath + "#" + n, r));
+            } else {
+                byKey.putIfAbsent(r.key(), r);
+            }
+        }
+        Map<Member, Member> leftOf = new HashMap<>();
+        Map<Member, Member> matched = new LinkedHashMap<>(); // left → right（なければ null）
+        for (Member l : lefts) {
+            Member r = null;
+            if (l.kind == Kind.FIELD) {
+                for (String n : l.names) {
+                    Member candidate = byKey.get(l.classPath + "#" + n);
+                    if (candidate != null && candidate.kind == Kind.FIELD && !leftOf.containsKey(candidate)) {
+                        r = candidate;
+                        break;
+                    }
+                }
+            } else {
+                Member candidate = byKey.get(l.key());
+                if (candidate != null && candidate.kind != Kind.FIELD && !leftOf.containsKey(candidate)) {
+                    r = candidate;
+                }
+            }
+            if (r != null) {
+                leftOf.put(r, l);
+            }
+            matched.put(l, r);
+        }
+        // right に出てくる順。left にしかないものは、left で直前にあるメンバーの組の後ろ
+        Map<Member, MemberPair> pairOfRight = new HashMap<>();
+        for (Member r : rights) {
+            MemberPair p = new MemberPair(this, leftOf.get(r), r);
+            pairOfRight.put(r, p);
+            pairs.add(p);
+        }
+        MemberPair previous = null;
+        for (Map.Entry<Member, Member> e : matched.entrySet()) {
+            if (e.getValue() != null) {
+                previous = pairOfRight.get(e.getValue());
+            } else {
+                MemberPair p = new MemberPair(this, e.getKey(), null);
+                pairs.add(previous == null ? 0 : pairs.indexOf(previous) + 1, p);
+                previous = p;
+            }
+        }
+    }
+
+    /** 名前のあるクラス（インターフェース、enum、record）と、その行の範囲。 */
+    private static Map<String, int[]> classes(JavaSource source) {
+        Map<String, int[]> result = new HashMap<>();
+        List<Class<? extends ParserRuleContext>> kinds = List.of(JavaParser.ClassDeclarationContext.class,
+                JavaParser.InterfaceDeclarationContext.class, JavaParser.EnumDeclarationContext.class,
+                JavaParser.RecordDeclarationContext.class);
+        for (Class<? extends ParserRuleContext> kind : kinds) {
+            for (Node n : source.findAll(kind)) {
+                List<String> names = new ArrayList<>();
+                boolean local = false;
+                for (ParserRuleContext p = n.context(); p != null; p = p.getParent()) {
+                    ParserRuleContext current = p;
+                    if (kinds.stream().anyMatch(c -> c.isInstance(current))) {
+                        names.add(0, p.getRuleContext(JavaParser.IdentifierContext.class, 0).getText());
+                    } else if (p instanceof JavaParser.BlockContext || (p instanceof JavaParser.ClassBodyContext
+                            && !(p.getParent() instanceof JavaParser.ClassDeclarationContext))) {
+                        local = true;
+                    }
+                }
+                if (!local) {
+                    result.putIfAbsent(String.join(".", names),
+                            new int[] {n.context().getStart().getLine(), n.context().getStop().getLine()});
+                }
+            }
+        }
+        return result;
+    }
+
+    /** 組の一覧。right に出てくる順。left にしかないものは、left で直前にあるメンバーの組の後ろ。 */
+    public List<MemberPair> pairs() {
+        return List.copyOf(pairs);
+    }
+
+    /** right の禁止領域（開始行の順）。 */
+    public List<Region> regions() {
+        return List.copyOf(rightRegions.regions);
+    }
+
+    /** left の禁止領域。守る対象ではない。 */
+    public List<Region> leftRegions() {
+        return List.copyOf(leftRegions.regions);
+    }
+
+    /** right で、対になる相手がなかった印。領域としては扱わない。 */
+    public List<Marker> unmatchedMarkers() {
+        return List.copyOf(rightRegions.unmatched);
+    }
+
+    public List<Marker> leftUnmatchedMarkers() {
+        return List.copyOf(leftRegions.unmatched);
+    }
+
+    /** 呼ばれた操作を反映した、right を土台にした結果。操作がなければ right と同じ文字列。 */
+    public String result() {
+        JavaSource target = parse(rightText);
+        // 足す位置が禁止領域の中になるときは、領域の終わりの後ろへ。
+        // ただし、足す先のクラスをまるごと含む領域は対象にしない（後ろへずらすとクラスの外に出てしまう）
+        target.shiftInsertions(line -> {
+            int[] cls = null; // その行を含む、いちばん内側のクラス
+            for (int[] range : rightClasses.values()) {
+                if (range[0] <= line && line <= range[1] && (cls == null || range[1] - range[0] < cls[1] - cls[0])) {
+                    cls = range;
+                }
+            }
+            for (Region r : rightRegions.regions) {
+                if (r.startLine() <= line && line < r.endLine() && (cls == null || r.endLine() <= cls[1])) {
+                    return r.endLine();
+                }
+            }
+            return line;
+        });
+        List<Member> members = Member.collect(target);
+        for (MemberPair p : pairs) {
+            if (p.action == MemberPair.Action.NONE) {
+                continue;
+            }
+            if (p.right == null) {
+                if (p.left.method != null) {
+                    target.copy(p.left.method, p.left.classPath);
+                } else {
+                    target.copy(p.left.field, p.left.classPath);
+                }
+                continue;
+            }
+            Member m = members.get(p.right.ordinal);
+            boolean drop = p.action == MemberPair.Action.DROP;
+            if (m.method != null) {
+                apply(m.method, drop, p.newText);
+            } else {
+                apply(m.field, drop, p.newText);
+            }
+        }
+        return target.text();
+    }
+
+    private static void apply(MethodEdit m, boolean drop, String text) {
+        if (drop) {
+            m.removeDeclaration();
+        } else {
+            m.replaceDeclaration(text);
+        }
+    }
+
+    private static void apply(FieldEdit f, boolean drop, String text) {
+        if (drop) {
+            f.removeDeclaration();
+        } else {
+            f.replaceDeclaration(text);
+        }
+    }
+
+    /** 組ごとの状態と、行った操作・その結果の一覧。 */
+    public String report() {
+        int width = pairs.stream().mapToInt(p -> p.key().length()).max().orElse(1);
+        StringBuilder sb = new StringBuilder();
+        for (MemberPair p : pairs) {
+            sb.append(String.format("%-" + width + "s  %-10s  ", p.key(), p.status()));
+            if (p.outcome() == null) {
+                sb.append("（操作なし）");
+            } else {
+                sb.append(p.dropAsked() ? "drop     -> " : "takeLeft -> ").append(p.outcome());
+                if (!p.notes().isEmpty()) {
+                    sb.append("  ").append(String.join("; ", p.notes()));
+                }
+            }
+            sb.append('\n');
+        }
+        for (Marker m : rightRegions.unmatched) {
+            sb.append("対にならない印: ").append(options.rightName).append(':').append(m.line()).append(' ')
+                    .append(m.kind()).append(m.start() ? "開始" : "終了").append(" <").append(m.id()).append(">\n");
+        }
+        return sb.toString();
+    }
+}

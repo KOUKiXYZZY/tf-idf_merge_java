@@ -1,0 +1,106 @@
+package jedit.symbols;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+import org.antlr.v4.runtime.ParserRuleContext;
+import org.antlr.v4.runtime.tree.ParseTree;
+import org.antlr.v4.runtime.tree.TerminalNode;
+
+import jedit.parser.JavaParser;
+
+/** パース木から、宣言の形（仮引数、修飾子、型引数）を取り出す小さな道具。 */
+public final class SourceShapes {
+    private SourceShapes() {
+    }
+
+    /** 仮引数 1 つ。 */
+    public record Parameter(String name, RawType type, boolean varargs) {
+    }
+
+    /** 型引数の宣言 1 つ。 */
+    public record TypeParameter(String name, List<RawType> bounds) {
+    }
+
+    /** 仮引数を出現順に返す。レシーバ引数（Foo this）は含めない。 */
+    public static List<Parameter> parameters(JavaParser.FormalParametersContext ctx) {
+        List<Parameter> list = new ArrayList<>();
+        for (ParseTree child : ctx.children) {
+            if (child instanceof JavaParser.FormalParameterContext p) {
+                list.add(parameter(p));
+            } else if (child instanceof JavaParser.FormalParameterListContext l) {
+                for (JavaParser.FormalParameterContext p : l.formalParameter()) {
+                    list.add(parameter(p));
+                }
+            }
+        }
+        return list;
+    }
+
+    public static Parameter parameter(JavaParser.FormalParameterContext p) {
+        boolean varargs = p.ELLIPSIS() != null;
+        JavaParser.VariableDeclaratorIdContext id = p.variableDeclaratorId();
+        RawType type = RawType.of(p.typeType()).withExtraDims(RawType.countBrackets(id) + (varargs ? 1 : 0));
+        return new Parameter(id.identifier().getText(), type, varargs);
+    }
+
+    public static List<TypeParameter> typeParameters(JavaParser.TypeParametersContext ctx) {
+        List<TypeParameter> list = new ArrayList<>();
+        if (ctx == null) {
+            return list;
+        }
+        for (JavaParser.TypeParameterContext p : ctx.typeParameter()) {
+            List<RawType> bounds = new ArrayList<>();
+            if (p.typeBound() != null) {
+                for (JavaParser.TypeTypeContext t : p.typeBound().typeType()) {
+                    bounds.add(RawType.of(t));
+                }
+            }
+            list.add(new TypeParameter(p.identifier().getText(), bounds));
+        }
+        return list;
+    }
+
+    /** 修飾子のノードの並びから、キーワードだけを集める（アノテーションは除く）。 */
+    public static Set<String> modifiers(List<? extends ParserRuleContext> modifierNodes) {
+        Set<String> set = new LinkedHashSet<>();
+        for (ParserRuleContext m : modifierNodes) {
+            String text = m.getText();
+            if (!text.startsWith("@")) {
+                set.add(text);
+            }
+        }
+        return set;
+    }
+
+    /** ノードの直下で、指定したキーワードの次にある typeList を返す。なければ null。 */
+    public static JavaParser.TypeListContext typeListAfter(ParserRuleContext ctx, int tokenType) {
+        int lastKeyword = -1;
+        for (ParseTree child : ctx.children) {
+            if (child instanceof TerminalNode t) {
+                int type = t.getSymbol().getType();
+                if (type == JavaParser.EXTENDS || type == JavaParser.IMPLEMENTS || type == JavaParser.PERMITS) {
+                    lastKeyword = type;
+                }
+            } else if (child instanceof JavaParser.TypeListContext list && lastKeyword == tokenType) {
+                return list;
+            }
+        }
+        return null;
+    }
+
+    public static String access(Set<String> mods) {
+        if (mods.contains("public")) {
+            return "public";
+        }
+        if (mods.contains("protected")) {
+            return "protected";
+        }
+        if (mods.contains("private")) {
+            return "private";
+        }
+        return "package-private";
+    }
+}
