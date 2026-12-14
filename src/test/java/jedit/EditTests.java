@@ -23,6 +23,7 @@ public final class EditTests {
         validation();
         fields();
         copying();
+        copyingInOrder();
         nodes();
         declarations();
         queries();
@@ -533,6 +534,107 @@ public final class EditTests {
         JavaSource b = JavaSource.parse(to);
         JavaSource.parse(from).methods().forEach(b::copy);
         return b.text();
+    }
+
+    private static void copyingInOrder() {
+        String from = "class A {\n    int a;\n\n    void m1() {}\n\n    /** doc */\n    void m2() {}\n\n    void m3() {}\n}\n";
+        copy("in order: after the member that comes before it in the source", from,
+                "class A {\n    int a;\n\n    void m1() {}\n\n    void m3() {}\n}\n", from,
+                (a, b) -> eq("copyInOrder returns true", "true", String.valueOf(b.copyInOrder(a.methods("m2").get(0)))));
+        copy("in order: the plain copy goes to the end", from,
+                "class A {\n    int a;\n\n    void m1() {}\n\n    void m3() {}\n}\n",
+                "class A {\n    int a;\n\n    void m1() {}\n\n    void m3() {}\n\n    /** doc */\n    void m2() {}\n}\n",
+                (a, b) -> b.copy(a.methods("m2").get(0)));
+        copy("in order: already there", from, from, from,
+                (a, b) -> eq("copyInOrder returns false", "false", String.valueOf(b.copyInOrder(a.methods("m2").get(0)))));
+        copy("in order: nothing before it, so before the member that follows", from,
+                "class A {\n    // about m3\n    void m3() {}\n}\n",
+                "class A {\n    /** doc */\n    void m2() {}\n\n    // about m3\n    void m3() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.methods("m2").get(0)));
+        copy("in order: no neighbour in the destination, so the usual place", from,
+                "class A {\n    void other() {}\n}\n",
+                "class A {\n    void other() {}\n\n    /** doc */\n    void m2() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.methods("m2").get(0)));
+        copy("in order: two in a row, called in the other order", from,
+                "class A {\n    int a;\n\n    void m1() {}\n\n    void last() {}\n}\n",
+                "class A {\n    int a;\n\n    void m1() {}\n\n    /** doc */\n    void m2() {}\n\n    void m3() {}\n\n    void last() {}\n}\n",
+                (a, b) -> {
+                    b.copyInOrder(a.methods("m3").get(0));
+                    b.copyInOrder(a.methods("m2").get(0));
+                });
+        copy("in order: the nearest one that exists is used", from,
+                "class A {\n    int a;\n\n    void x() {}\n}\n",
+                "class A {\n    int a;\n\n    void m3() {}\n\n    void x() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.methods("m3").get(0)));
+        copy("in order: together with a plain copy at the same place", from,
+                "class A {\n    void m1() {}\n}\n",
+                "class A {\n    void m1() {}\n\n    /** doc */\n    void m2() {}\n\n    void m3() {}\n}\n",
+                (a, b) -> {
+                    b.copy(a.methods("m3").get(0));
+                    b.copyInOrder(a.methods("m2").get(0));
+                });
+        copy("in order: a removed member is not a neighbour", from,
+                "class A {\n    void m1() {}\n\n    void m3() {}\n}\n",
+                "class A {\n\n    /** doc */\n    void m2() {}\n\n    void m3() {}\n}\n", // 先頭の空行は remove() が残すもの
+                (a, b) -> {
+                    b.methods("m1").get(0).remove();
+                    b.copyInOrder(a.methods("m2").get(0));
+                });
+
+        // コピー先の並びがコピー元と違うとき: 前の 3 つまでを見て、そのどれよりも後ろに入れる
+        String five = "class A {\n    void a() {}\n\n    void b() {}\n\n    void c() {}\n\n    void d() {}\n\n    void x() {}\n\n    void y() {}\n\n    void z() {}\n}\n";
+        copy("in order: after all of the three before it, not just the nearest", five,
+                "class A {\n    void b() {}\n\n    void d() {}\n\n    void c() {}\n}\n",
+                "class A {\n    void b() {}\n\n    void d() {}\n\n    void c() {}\n\n    void x() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.methods("x").get(0)));
+        copy("in order: the nearest is first in the destination, the others decide", five,
+                "class A {\n    void d() {}\n\n    void b() {}\n\n    void c() {}\n\n    void other() {}\n}\n",
+                "class A {\n    void d() {}\n\n    void b() {}\n\n    void c() {}\n\n    void x() {}\n\n    void other() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.methods("x").get(0)));
+        copy("in order: only three are looked at", five,
+                "class A {\n    void b() {}\n\n    void c() {}\n\n    void d() {}\n\n    void a() {}\n}\n",
+                "class A {\n    void b() {}\n\n    void c() {}\n\n    void d() {}\n\n    void x() {}\n\n    void a() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.methods("x").get(0)));
+        copy("in order: the three are the nearest ones that exist in the destination", five,
+                "class A {\n    void c() {}\n\n    void a() {}\n}\n",
+                "class A {\n    void c() {}\n\n    void a() {}\n\n    void x() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.methods("x").get(0)));
+        copy("in order: nothing before it, so before all of the three that follow", five,
+                "class A {\n    void d() {}\n\n    void b() {}\n\n    void c() {}\n}\n",
+                "class A {\n    void a() {}\n\n    void d() {}\n\n    void b() {}\n\n    void c() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.methods("a").get(0)));
+
+        String fields = "class A {\n    int a;\n    int b; // note\n    int c;\n\n    A() {}\n\n    void m() {}\n}\n";
+        copy("in order: a field between fields, no blank line", fields,
+                "class A {\n    int a;\n    int c;\n\n    A() {}\n}\n",
+                "class A {\n    int a;\n    int b;\n    int c;\n\n    A() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.fields("b").get(0)));
+        copy("in order: a field before the first field", fields,
+                "class A {\n    int b;\n}\n", "class A {\n    int a;\n    int b;\n}\n",
+                (a, b) -> b.copyInOrder(a.fields("a").get(0)));
+        copy("in order: a field after a method gets a blank line", "class A {\n    void m() {}\n\n    int z;\n}\n",
+                "class A {\n    void m() {}\n}\n", "class A {\n    void m() {}\n\n    int z;\n}\n",
+                (a, b) -> b.copyInOrder(a.fields("z").get(0)));
+        copy("in order: a constructor after the fields", fields,
+                "class A {\n    int a;\n    int c;\n\n    void m() {}\n}\n",
+                "class A {\n    int a;\n    int c;\n\n    A() {}\n\n    void m() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.constructors("A").get(0)));
+        copy("in order: field already there", fields, "class A {\n    int b;\n}\n", "class A {\n    int b;\n}\n",
+                (a, b) -> eq("copyInOrder(field) returns false", "false", String.valueOf(b.copyInOrder(a.fields("b").get(0)))));
+
+        copy("in order: into a class given by name, constructor renamed",
+                "class A {\n    void m1() {}\n\n    A(int x) {}\n\n    void m3() {}\n}\n",
+                "class Outer {\n    static class B {\n        void m1() {}\n\n        void m3() {}\n    }\n}\n",
+                "class Outer {\n    static class B {\n        void m1() {}\n\n        B(int x) {}\n\n        void m3() {}\n    }\n}\n",
+                (a, b) -> b.copyInOrder(a.constructors("A").get(0), "Outer.B"));
+        copy("in order: tabs and CRLF of the destination", from,
+                "class A {\r\n\tvoid m1() {}\r\n\r\n\tvoid m3() {}\r\n}\r\n",
+                "class A {\r\n\tvoid m1() {}\r\n\r\n\t/** doc */\r\n\tvoid m2() {}\r\n\r\n\tvoid m3() {}\r\n}\r\n",
+                (a, b) -> b.copyInOrder(a.methods("m2").get(0)));
+        copy("in order: the member before it ends with a line comment", from,
+                "class A {\n    void m1() {} // one\n    void m3() {}\n}\n",
+                "class A {\n    void m1() {} // one\n\n    /** doc */\n    void m2() {}\n    void m3() {}\n}\n",
+                (a, b) -> b.copyInOrder(a.methods("m2").get(0)));
     }
 
     private static void copy(String name, String from, String to, String expected,

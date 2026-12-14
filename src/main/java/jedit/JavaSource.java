@@ -49,75 +49,21 @@ public final class JavaSource {
     Predicate<String> detached = comment -> false;
     private IntUnaryOperator insertionShift = line -> line;
 
+    /** copyInOrder が位置を決めるときに見る、前（または後ろ）のメンバーの数。 */
+    private static final int ORDER_CONTEXT = 3;
+
     /** ほかのソースから写してくるメンバー 1 つ。rename はコンストラクタの名前を直すとき。 */
-    private static final class Copy {
-        private final ParserRuleContext target;
-        private final boolean field;
-        private final JavaSource from;
-        private final ParserRuleContext context;
-        private final Token rename;
-        private final String newName;
-
-        Copy(ParserRuleContext target, boolean field, JavaSource from, ParserRuleContext context,
-                Token rename, String newName) {
-            this.target = target;
-            this.field = field;
-            this.from = from;
-            this.context = context;
-            this.rename = rename;
-            this.newName = newName;
-        }
-
-        public ParserRuleContext target() {
-            return target;
-        }
-
-        public boolean field() {
-            return field;
-        }
-
-        public JavaSource from() {
-            return from;
-        }
-
-        public ParserRuleContext context() {
-            return context;
-        }
-
-        public Token rename() {
-            return rename;
-        }
-
-        public String newName() {
-            return newName;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Copy)) {
-                return false;
-            }
-            Copy other = (Copy) o;
-            return java.util.Objects.equals(target, other.target)
-                    && field == other.field
-                    && java.util.Objects.equals(from, other.from)
-                    && java.util.Objects.equals(context, other.context)
-                    && java.util.Objects.equals(rename, other.rename)
-                    && java.util.Objects.equals(newName, other.newName);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(target, field, from, context, rename, newName);
-        }
-
-        @Override
-        public String toString() {
-            return "Copy[target=" + target + ", field=" + field + ", from=" + from + ", context=" + context + ", rename=" + rename + ", newName=" + newName + "]";
-        }
+    @lombok.Value
+    private static class Copy {
+        ParserRuleContext target;
+        boolean field;
+        JavaSource from;
+        ParserRuleContext context;
+        Token rename;
+        String newName;
+        int anchor;          // 並び順を合わせるときの基準のトークン。合わせないときは -1
+        boolean before;      // true なら anchor の前、false なら anchor のある行の後ろ
+        boolean anchorField; // 基準のメンバーがフィールドか（間に空行を入れるかどうかに使う）
     }
 
     private JavaSource(String source) {
@@ -257,6 +203,35 @@ public final class JavaSource {
 
     /** 入れ先のクラスを名前で指定して写す。入れ子のクラスは Outer.Inner と書く。 */
     public boolean copy(MethodEdit member, String className) {
+        return copy(member, className, false);
+    }
+
+    /**
+     * copy と同じだが、入れる位置をコピー元での並び順に合わせる。
+     * コピー元でそのメンバーより前にあるメンバーのうち、コピー先にもあるものを近い順に 3 つまで見て、そのどれよりも後ろに入れる。
+     * 前に 1 つもなければ、後ろにあるメンバーを同じように 3 つまで見て、そのどれよりも前に入れる。
+     * どちらもなければ、copy と同じ位置（メソッドはクラスの最後、フィールドは最後のフィールドの後）に入れる。
+     */
+    public boolean copyInOrder(MethodEdit member) {
+        return copy(member, sourceClass(member.context()), true);
+    }
+
+    /** コピー先のクラスを名前で指定して、並び順を合わせてコピーする。 */
+    public boolean copyInOrder(MethodEdit member, String className) {
+        return copy(member, className, true);
+    }
+
+    /** フィールド宣言を、並び順を合わせてコピーする。 */
+    public boolean copyInOrder(FieldEdit member) {
+        return copy(member, sourceClass(member.context()), true);
+    }
+
+    /** コピー先のクラスを名前で指定して、フィールド宣言を並び順を合わせてコピーする。 */
+    public boolean copyInOrder(FieldEdit member, String className) {
+        return copy(member, className, true);
+    }
+
+    private boolean copy(MethodEdit member, String className, boolean inOrder) {
         ParserRuleContext target = type(className);
         String key = member.key(false);
         for (MethodEdit m : methodEdits) {
@@ -269,8 +244,10 @@ public final class JavaSource {
         }
         String targetName = Declarations.typeName(target);
         boolean rename = member.isConstructor() && !member.name().equals(targetName);
+        int[] at = inOrder ? anchorFor(member.source(), member.context(), target) : null;
         copies.add(new Copy(target, false, member.source(), member.context(),
-                rename ? member.nameToken() : null, targetName));
+                rename ? member.nameToken() : null, targetName,
+                at == null ? -1 : at[0], at != null && at[1] == 1, at != null && at[2] == 1));
         return true;
     }
 
@@ -284,6 +261,10 @@ public final class JavaSource {
 
     /** 入れ先のクラスを名前で指定して写す。入れ子のクラスは Outer.Inner と書く。 */
     public boolean copy(FieldEdit member, String className) {
+        return copy(member, className, false);
+    }
+
+    private boolean copy(FieldEdit member, String className, boolean inOrder) {
         ParserRuleContext target = type(className);
         Set<String> keys = copiedKeys.computeIfAbsent(target, k -> new HashSet<>());
         for (String name : member.names()) {
@@ -297,8 +278,91 @@ public final class JavaSource {
             }
         }
         member.names().forEach(name -> keys.add("field " + name));
-        copies.add(new Copy(target, true, member.source(), member.context(), null, null));
+        int[] at = inOrder ? anchorFor(member.source(), member.context(), target) : null;
+        copies.add(new Copy(target, true, member.source(), member.context(), null, null,
+                at == null ? -1 : at[0], at != null && at[1] == 1, at != null && at[2] == 1));
         return true;
+    }
+
+    /**
+     * 並び順を合わせるための基準を探す: { トークンの番号, 前に入れるなら 1, 基準がフィールドなら 1 }。
+     * コピー元で前にあるメンバー（近い順）、次に後ろにあるメンバー（近い順）のうち、コピー先にもあるもの。なければ null。
+     */
+    private int[] anchorFor(JavaSource from, ParserRuleContext context, ParserRuleContext target) {
+        ParserRuleContext sourceType = Declarations.enclosingType(context);
+        List<Object> members = new ArrayList<>();
+        for (MethodEdit m : from.methodEdits) {
+            if (Declarations.enclosingType(m.context()) == sourceType) {
+                members.add(m);
+            }
+        }
+        for (FieldEdit f : from.fieldEdits) {
+            if (Declarations.enclosingType(f.context()) == sourceType) {
+                members.add(f);
+            }
+        }
+        members.sort(java.util.Comparator.comparingInt(o -> contextOf(o).getStart().getTokenIndex()));
+        int self = -1;
+        for (int i = 0; i < members.size(); i++) {
+            if (contextOf(members.get(i)) == context) {
+                self = i;
+            }
+        }
+        // 前にあるメンバーのうち、コピー先にもあるものを近い順に ORDER_CONTEXT 個まで見て、そのどれよりも後ろに入れる
+        int[] best = null;
+        int seen = 0;
+        for (int i = self - 1; i >= 0 && seen < ORDER_CONTEXT; i--) {
+            ParserRuleContext found = sameIn(target, members.get(i));
+            if (found != null) {
+                seen++;
+                int stop = Declarations.whole(found).getStop().getTokenIndex();
+                if (best == null || stop > best[0]) {
+                    best = new int[] { stop, 0, members.get(i) instanceof FieldEdit ? 1 : 0 };
+                }
+            }
+        }
+        if (best != null) {
+            return best;
+        }
+        // 前に 1 つもなければ、後ろにあるメンバーを同じ数だけ見て、そのどれよりも前に入れる
+        for (int i = self + 1; self >= 0 && i < members.size() && seen < ORDER_CONTEXT; i++) {
+            ParserRuleContext found = sameIn(target, members.get(i));
+            if (found != null) {
+                seen++;
+                int start = Declarations.firstToken(this, found);
+                if (best == null || start < best[0]) {
+                    best = new int[] { start, 1, members.get(i) instanceof FieldEdit ? 1 : 0 };
+                }
+            }
+        }
+        return best;
+    }
+
+    private static ParserRuleContext contextOf(Object member) {
+        return member instanceof MethodEdit ? ((MethodEdit) member).context() : ((FieldEdit) member).context();
+    }
+
+    /** コピー元のメンバーと同じもの（メソッドは名前と仮引数の型、フィールドは名前）が、コピー先の型にあればその宣言。 */
+    private ParserRuleContext sameIn(ParserRuleContext target, Object member) {
+        if (member instanceof MethodEdit) {
+            String key = ((MethodEdit) member).key(false);
+            for (MethodEdit m : methodEdits) {
+                if (!m.isRemoved() && Declarations.enclosingType(m.context()) == target && m.key(true).equals(key)) {
+                    return m.context();
+                }
+            }
+            return null;
+        }
+        for (FieldEdit f : fieldEdits) {
+            if (!f.isRemoved() && Declarations.enclosingType(f.context()) == target) {
+                for (String name : ((FieldEdit) member).names()) {
+                    if (f.names().contains(name)) {
+                        return f.context();
+                    }
+                }
+            }
+        }
+        return null;
     }
 
     private static String sourceClass(ParserRuleContext member) {
@@ -470,7 +534,45 @@ public final class JavaSource {
 
         StringBuilder fields = new StringBuilder();
         StringBuilder methods = new StringBuilder();
+        // 並び順を合わせるもの: 基準ごとにまとめ、コピー元での順に並べて入れる
+        Map<Long, List<Copy>> placed = new LinkedHashMap<>();
         for (Copy c : list) {
+            if (c.anchor() >= 0) {
+                placed.computeIfAbsent(c.anchor() * 2L + (c.before() ? 1 : 0), k -> new ArrayList<>()).add(c);
+            }
+        }
+        for (List<Copy> group : placed.values()) {
+            group.sort(java.util.Comparator.comparingInt(c -> c.context().getStart().getTokenIndex()));
+            Copy first = group.get(0);
+            StringBuilder text = new StringBuilder();
+            if (first.before()) {
+                for (int i = 0; i < group.size(); i++) {
+                    Copy c = group.get(i);
+                    boolean nextField = i + 1 < group.size() ? group.get(i + 1).field() : first.anchorField();
+                    text.append(Declarations.snippet(c.from(), c.context(), c.rename(), c.newName(), indent, unit, nl))
+                            .append(c.field() && nextField ? nl : nl + nl).append(indent);
+                }
+                rw.insertBefore(first.anchor(), text.toString());
+                continue;
+            }
+            boolean previousField = first.anchorField();
+            for (Copy c : group) {
+                text.append(c.field() && previousField ? nl : nl + nl).append(indent)
+                        .append(Declarations.snippet(c.from(), c.context(), c.rename(), c.newName(), indent, unit, nl));
+                previousField = c.field();
+            }
+            if (first.anchor() == methodAnchor) {
+                methods.append(text); // 同じ場所に入る普通のコピーより前に置く
+            } else if (first.anchor() == fieldAnchor) {
+                fields.append(text);
+            } else {
+                insertAfterLine(rw, first.anchor(), text.toString(), rbrace, base, indent, false);
+            }
+        }
+        for (Copy c : list) {
+            if (c.anchor() >= 0) {
+                continue;
+            }
             String code = Declarations.snippet(c.from(), c.context(), c.rename(), c.newName(), indent, unit, nl);
             if (c.field()) {
                 if (fields.length() == 0 && !afterField && !openIsBrace) {
@@ -561,45 +663,10 @@ public final class JavaSource {
         return result;
     }
 
-    private static final class Parsed {
-        private final CommonTokenStream tokens;
-        private final JavaParser.CompilationunitContext tree;
-
-        Parsed(CommonTokenStream tokens, JavaParser.CompilationunitContext tree) {
-            this.tokens = tokens;
-            this.tree = tree;
-        }
-
-        public CommonTokenStream tokens() {
-            return tokens;
-        }
-
-        public JavaParser.CompilationunitContext tree() {
-            return tree;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Parsed)) {
-                return false;
-            }
-            Parsed other = (Parsed) o;
-            return java.util.Objects.equals(tokens, other.tokens)
-                    && java.util.Objects.equals(tree, other.tree);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(tokens, tree);
-        }
-
-        @Override
-        public String toString() {
-            return "Parsed[tokens=" + tokens + ", tree=" + tree + "]";
-        }
+    @lombok.Value
+    private static class Parsed {
+        CommonTokenStream tokens;
+        JavaParser.CompilationunitContext tree;
     }
 
     private static Parsed parseText(String source) {
