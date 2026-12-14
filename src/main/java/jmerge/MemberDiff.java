@@ -146,7 +146,7 @@ public final class MemberDiff {
         return Compat.copyOf(rightRegions.regions);
     }
 
-    /** left の禁止領域。守る対象ではない。 */
+    /** left の禁止領域。left を採用したメンバーの中にあるものは、そのまま結果に入る。 */
     public List<Region> leftRegions() {
         return Compat.copyOf(leftRegions.regions);
     }
@@ -180,27 +180,85 @@ public final class MemberDiff {
             return line;
         });
         List<Member> members = Member.collect(target);
+        List<MemberPair> addedWithMarkers = new ArrayList<>();
         for (MemberPair p : pairs) {
             if (p.action == MemberPair.Action.NONE) {
                 continue;
             }
+            boolean drop = p.action == MemberPair.Action.DROP;
+            String comment = drop ? null : p.comment();
             if (p.right == null) {
-                if (p.left.method != null) {
-                    target.copy(p.left.method, p.left.classPath);
+                Member from = comment == null ? p.left : withComment(p.left, comment);
+                if (from.method != null) {
+                    target.copy(from.method, p.left.classPath);
                 } else {
-                    target.copy(p.left.field, p.left.classPath);
+                    target.copy(from.field, p.left.classPath);
+                }
+                if (!p.before.isEmpty()) {
+                    addedWithMarkers.add(p);
                 }
                 continue;
             }
             Member m = members.get(p.right.ordinal);
-            boolean drop = p.action == MemberPair.Action.DROP;
+            if (p.action == MemberPair.Action.KEEP_RIGHT) {
+                if (comment != null) { // メンバーの記述はそのまま、上にコメントだけ足す
+                    String kept = comment + "\n" + m.declaration.text();
+                    if (m.method != null) {
+                        apply(m.method, false, kept);
+                    } else {
+                        apply(m.field, false, kept);
+                    }
+                }
+                continue;
+            }
+            String text = wrap(p, comment == null ? p.newText : comment + "\n" + p.newText);
             if (m.method != null) {
-                apply(m.method, drop, p.newText);
+                apply(m.method, drop, text);
             } else {
-                apply(m.field, drop, p.newText);
+                apply(m.field, drop, text);
             }
         }
-        return target.text();
+        if (addedWithMarkers.isEmpty()) {
+            return target.text();
+        }
+        // 追加したメンバーの前後にマーカーを書く（追加した結果を読み直して、そのメンバーを置き換える）
+        JavaSource second = parse(target.text());
+        List<Member> added = Member.collect(second);
+        for (MemberPair p : addedWithMarkers) {
+            for (Member m : added) {
+                if (m.key().equals(p.left.key())) {
+                    String text = wrap(p, m.declaration.text());
+                    if (m.method != null) {
+                        apply(m.method, false, text);
+                    } else {
+                        apply(m.field, false, text);
+                    }
+                    break;
+                }
+            }
+        }
+        return second.text();
+    }
+
+    /** left のメンバーを外から囲んでいた領域のマーカーを、前後に付ける。 */
+    private static String wrap(MemberPair p, String text) {
+        List<String> lines = new ArrayList<>(p.before);
+        lines.add(text);
+        lines.addAll(p.after);
+        return String.join("\n", lines);
+    }
+
+    /** left のメンバーの上にコメントを足したものを返す（left の写しを作って、そこから取る）。 */
+    private Member withComment(Member member, String comment) {
+        List<String> lines = new ArrayList<>(java.util.Arrays.asList(left.text().split("\n", -1)));
+        int at = member.declaration.firstLine() - 1;
+        String end = lines.get(at).endsWith("\r") ? "\r" : "";
+        List<String> added = new ArrayList<>();
+        for (String line : comment.split("\n", -1)) {
+            added.add(member.declaration.indent() + line + end);
+        }
+        lines.addAll(at, added);
+        return Member.collect(parse(String.join("\n", lines))).get(member.ordinal);
     }
 
     private static void apply(MethodEdit m, boolean drop, String text) {
@@ -225,18 +283,21 @@ public final class MemberDiff {
         StringBuilder sb = new StringBuilder();
         for (MemberPair p : pairs) {
             sb.append(String.format("%-" + width + "s  %-10s  ", p.key(), p.status()));
-            if (p.outcome() == null) {
+            if (p.action == MemberPair.Action.NONE) {
                 sb.append("（操作なし）");
             } else {
-                sb.append(p.dropAsked() ? "drop     -> " : "takeLeft -> ").append(p.outcome());
+                sb.append(p.action == MemberPair.Action.DROP ? "drop" : p.action == MemberPair.Action.KEEP_RIGHT ? "takeRight" : "takeLeft");
                 if (!p.notes().isEmpty()) {
                     sb.append("  ").append(String.join("; ", p.notes()));
+                }
+                if (p.action != MemberPair.Action.DROP && p.comment() != null) {
+                    sb.append("  コメント: ").append(p.comment().replace("\n", " / "));
                 }
             }
             sb.append('\n');
         }
         for (Marker m : rightRegions.unmatched) {
-            sb.append("対にならない印: ").append(options.rightName).append(':').append(m.line()).append(' ')
+            sb.append("対にならないマーカー: ").append(options.rightName).append(':').append(m.line()).append(' ')
                     .append(m.kind()).append(m.start() ? "開始" : "終了").append(" <").append(m.id()).append(">\n");
         }
         return sb.toString();

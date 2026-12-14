@@ -10,7 +10,7 @@ import com.github.difflib.patch.Patch;
 
 /** left と right で一致したメンバーの組（片方にしかないものも 1 つの組）。 */
 public final class MemberPair {
-    enum Action { NONE, TAKE_LEFT, DROP }
+    enum Action { NONE, TAKE_LEFT, DROP, KEEP_RIGHT }
 
     private final MemberDiff diff;
     final Member left;
@@ -20,58 +20,11 @@ public final class MemberPair {
     private Patch<String> patch;
 
     Action action = Action.NONE;
-    String newText; // TAKE_LEFT で置き換える記述。足すとき（LEFT_ONLY）は null
-    private Outcome outcome;
-    private boolean dropAsked;
+    String newText; // TAKE_LEFT で置き換える記述。追加するとき（LEFT_ONLY）は null
+    List<String> before = Compat.listOf(); // TAKE_LEFT で、メンバーの前に書く開始マーカー（外側から順）
+    List<String> after = Compat.listOf(); // TAKE_LEFT で、メンバーの後ろに書く終了マーカー（内側から順）
     private List<String> notes = Compat.listOf();
-
-    private static final class Plan {
-        private final Outcome outcome;
-        private final String text;
-        private final List<String> notes;
-
-        Plan(Outcome outcome, String text, List<String> notes) {
-            this.outcome = outcome;
-            this.text = text;
-            this.notes = notes;
-        }
-
-        public Outcome outcome() {
-            return outcome;
-        }
-
-        public String text() {
-            return text;
-        }
-
-        public List<String> notes() {
-            return notes;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Plan)) {
-                return false;
-            }
-            Plan other = (Plan) o;
-            return java.util.Objects.equals(outcome, other.outcome)
-                    && java.util.Objects.equals(text, other.text)
-                    && java.util.Objects.equals(notes, other.notes);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(outcome, text, notes);
-        }
-
-        @Override
-        public String toString() {
-            return "Plan[outcome=" + outcome + ", text=" + text + ", notes=" + notes + "]";
-        }
-    }
+    private String comment; // left を採ったときに、メンバーの上に書くコメント（なければ null）
 
     MemberPair(MemberDiff diff, Member left, Member right) {
         this.diff = diff;
@@ -170,12 +123,12 @@ public final class MemberPair {
         return leftLines;
     }
 
-    /** この組の right 側にかかっている禁止領域。 */
+    /** このメンバーの right 側にある禁止領域。left を採用すると、メンバーの中にあるものは結果に入らない。 */
     public List<Region> regions() {
         return right == null ? Compat.listOf() : overlapping(diff.rightRegions.regions, right);
     }
 
-    /** この組の left 側にかかっている禁止領域。left を採るときに必ず残し、right の領域とぶつかれば left を優先する。 */
+    /** このメンバーの left 側にある禁止領域。left を採用すると、left の記述の一部としてそのまま結果に入る。 */
     public List<Region> leftRegions() {
         return left == null ? Compat.listOf() : overlapping(diff.leftRegions.regions, left);
     }
@@ -190,79 +143,152 @@ public final class MemberPair {
         return result;
     }
 
-    /** left の定義を採る。禁止領域の置き場所は、設定の規則（既定は RegionRule.DEFAULT）で決める。 */
-    public Outcome takeLeft() {
-        return takeLeft(diff.options.regionRule);
-    }
-
-    /** left の定義を採る。禁止領域の置き場所を rule で決める。 */
-    public Outcome takeLeft(RegionRule rule) {
-        Plan plan = plan(rule);
-        outcome = plan.outcome();
-        notes = plan.notes();
-        dropAsked = false;
-        if (outcome == Outcome.TAKEN || outcome == Outcome.MERGED) {
-            action = Action.TAKE_LEFT;
-            newText = plan.text();
-        } else {
-            action = Action.NONE;
+    /**
+     * left の定義を採用する。right のメンバーを left の記述でまるごと置き換える（right になければ追加する）。
+     * left の禁止領域は、left の記述の一部としてそのまま結果に入る。
+     * left のメンバーを外から囲んでいる領域は、そのマーカーをメンバーの前後に書く
+     * （right で、同じ種類・番号の領域が既に囲んでいるときは書かない）。
+     * right のメンバーの中にあった禁止領域は結果に入らない（何が入らなかったかは notes() でわかる）。
+     *
+     * @throws IllegalStateException left にないメンバー（RIGHT_ONLY）のとき
+     * @throws IllegalArgumentException right に、追加先のクラスがないとき
+     */
+    public void takeLeft() {
+        if (left == null) {
+            throw new IllegalStateException("nothing to take: " + key() + " is not in the left source");
         }
-        return outcome;
-    }
-
-    /** right から消す。禁止領域がかかっていれば何もしない。 */
-    public Outcome drop() {
-        if (right == null) {
-            throw new IllegalStateException("nothing to drop: " + key() + " is not in the right source");
+        if (right == null && diff.rightClasses.get(left.classPath) == null) {
+            throw new IllegalArgumentException("the right source has no class " + left.classPath + " to add "
+                    + key() + " to");
         }
-        List<Region> regions = regions();
-        dropAsked = true;
-        if (regions.isEmpty()) {
-            action = Action.DROP;
-            outcome = Outcome.TAKEN;
-            notes = Compat.listOf();
-        } else {
-            action = Action.NONE;
-            outcome = Outcome.PROTECTED;
-            notes = Compat.listOf(describe(regions.get(0)) + " がかかっている");
+        action = Action.TAKE_LEFT;
+        List<String> list = new ArrayList<>();
+        if (right != null) {
+            list.addAll(lost(right, regions(), "は採用しなかった"));
         }
-        return outcome;
-    }
-
-    /** takeLeft() / drop() を取り消して、right のままにする。 */
-    public void keepRight() {
-        action = Action.NONE;
-        outcome = null;
-        notes = Compat.listOf();
+        // left のメンバーを外から囲む領域のマーカーは、メンバーの記述に入っていないので、ここで前後に付ける
+        before = new ArrayList<>();
+        after = new ArrayList<>();
+        List<Integer> inside = markerLines(left);
+        for (Region r : leftRegions()) {
+            if (inside.contains(r.startLine()) && inside.contains(r.endLine())) {
+                continue; // メンバーの中にある。left の記述と一緒に入る
+            }
+            if (r.startLine() < left.declaration.firstLine() && r.endLine() > left.declaration.lastLine()) {
+                if (!aroundOnRight(r)) {
+                    before.add("// " + r.kind() + "開始 <" + r.id() + ">");
+                    after.add(0, "// " + r.kind() + "終了 <" + r.id() + ">");
+                    list.add("left の " + describe(r) + " のマーカーも結果に入れた");
+                }
+            } else {
+                list.add("left の " + describe(r) + " のマーカーの片方がメンバーの外にあるので、結果に入っていない");
+            }
+        }
+        newText = right == null ? null : String.join("\n", leftLines);
+        notes = list;
     }
 
     /**
-     * takeLeft() を呼んだら、この組の記述がどうなるか（呼ばずに確かめる）。
-     * 何もしないことになる場合（PROTECTED、CONFLICT）は null。
+     * left の定義を採用し、そのメンバーの前（上の行）にコメントを書く。takeLeft() のあとに comment(text) を呼ぶのと同じ。
+     *
+     * @throws IllegalArgumentException コメントとして読めないとき（このとき left も採用しない）
      */
-    public String preview() {
-        return preview(diff.options.regionRule);
+    public void takeLeftBeforeComment(String text) {
+        comment(text); // 先に確かめる
+        takeLeft();
     }
 
-    public String preview(RegionRule rule) {
-        Plan plan = plan(rule);
-        if (plan.outcome() == Outcome.PROTECTED || plan.outcome() == Outcome.CONFLICT) {
-            return null;
+    /**
+     * right の定義をそのまま残し、そのメンバーの前（上の行）にコメントを書く。メンバーの記述は変えない。
+     *
+     * @throws IllegalStateException right にないメンバー（LEFT_ONLY）のとき
+     * @throws IllegalArgumentException コメントとして読めないとき
+     */
+    public void takeRightBeforeComment(String text) {
+        if (right == null) {
+            throw new IllegalStateException("nothing to keep: " + key() + " is not in the right source");
         }
-        return plan.text() != null ? plan.text() : leftText();
+        comment(text); // 先に確かめる
+        action = Action.KEEP_RIGHT;
+        notes = Compat.listOf();
     }
 
-    /** 最後に呼んだ takeLeft() / drop() の結果。呼んでいなければ null。 */
-    public Outcome outcome() {
-        return outcome;
+    /** right から削除する。メンバーの中に禁止領域があっても、一緒に削除する（notes() でわかる）。 */
+    public void drop() {
+        if (right == null) {
+            throw new IllegalStateException("nothing to drop: " + key() + " is not in the right source");
+        }
+        action = Action.DROP;
+        notes = lost(right, regions(), "ごと削除した");
     }
 
-    /** 最後に呼んだ操作が drop() だったか。 */
-    boolean dropAsked() {
-        return dropAsked;
+    /**
+     * left を採ったとき（または takeRightBeforeComment で right を残したとき）に、結果のメンバーの上
+     * （そのメンバーに付いているコメントよりも上）に書くコメントを決める。
+     * takeLeft() の前でも後でも呼べる。それ以外の場合（drop、操作なし）は書かれない。
+     * 行ごとに、// で始まっていなければ頭に // を付ける。全体が ブロックコメント（/* ... *&#47;）ならそのまま使う。
+     * null か空の文字列なら、コメントを付けない。
+     *
+     * @throws IllegalArgumentException コメントとして読めないとき（コードが混ざっている、閉じていない）
+     */
+    public MemberPair comment(String text) {
+        if (text == null || Compat.isBlank(text)) {
+            comment = null;
+            return this;
+        }
+        String normalized;
+        if (Compat.strip(text).startsWith("/*")) {
+            normalized = String.join("\n", Compat.lines(Compat.strip(text)).collect(java.util.stream.Collectors.toList()));
+        } else {
+            List<String> lines = new ArrayList<>();
+            for (String line : text.split("\\R", -1)) {
+                String t = Compat.strip(line);
+                lines.add(t.startsWith("//") ? t : Compat.stripTrailing("// " + t));
+            }
+            normalized = String.join("\n", lines);
+        }
+        jedit.parser.JavaLexer lexer = new jedit.parser.JavaLexer(org.antlr.v4.runtime.CharStreams.fromString(normalized + "\n"));
+        lexer.removeErrorListeners();
+        boolean[] bad = new boolean[1];
+        lexer.addErrorListener(new org.antlr.v4.runtime.BaseErrorListener() {
+            @Override
+            public void syntaxError(org.antlr.v4.runtime.Recognizer<?, ?> recognizer, Object symbol, int line, int column,
+                    String message, org.antlr.v4.runtime.RecognitionException e) {
+                bad[0] = true;
+            }
+        });
+        for (org.antlr.v4.runtime.Token t : lexer.getAllTokens()) {
+            if (t.getChannel() == org.antlr.v4.runtime.Token.DEFAULT_CHANNEL) {
+                bad[0] = true;
+            }
+        }
+        if (bad[0]) {
+            throw new IllegalArgumentException("not a comment: " + text);
+        }
+        comment = normalized;
+        return this;
     }
 
-    /** 最後に呼んだ操作の説明（領域をどこに置いたか、採らなかった left の行、衝突の理由）。 */
+    /** comment(text) で決めたコメント（// を付けたあとの形）。なければ null。 */
+    public String comment() {
+        return comment;
+    }
+
+    /** takeLeft() / drop() / takeRightBeforeComment() を取り消して、right のままにする。 */
+    public void keepRight() {
+        action = Action.NONE;
+        notes = Compat.listOf();
+    }
+
+    /** takeLeft() を呼んだら、このメンバーの記述がどうなるか（呼ばずに確かめる）。left の記述を、right のインデントに合わせたもの。 */
+    public String preview() {
+        if (left == null) {
+            throw new IllegalStateException("nothing to take: " + key() + " is not in the left source");
+        }
+        return String.join("\n", leftLines);
+    }
+
+    /** 最後に呼んだ操作の説明（結果に入らなかった right の禁止領域など）。 */
     public List<String> notes() {
         return notes;
     }
@@ -281,189 +307,57 @@ public final class MemberPair {
         return r.kind() + " <" + r.id() + ">";
     }
 
-    private Plan plan(RegionRule rule) {
-        if (left == null) {
-            throw new IllegalStateException("nothing to take: " + key() + " is not in the left source");
-        }
-        if (right == null) {
+    /** right で、同じ種類・番号の領域が、既にこのメンバー（追加するときは追加先のクラス）を囲んでいるか。 */
+    private boolean aroundOnRight(Region leftRegion) {
+        int first;
+        int last;
+        if (right != null) {
+            first = right.declaration.firstLine();
+            last = right.declaration.lastLine();
+        } else {
             int[] range = diff.rightClasses.get(left.classPath);
-            if (range == null) {
-                throw new IllegalArgumentException("the right source has no class " + left.classPath + " to add "
-                        + key() + " to");
-            }
-            for (Region r : diff.rightRegions.regions) {
-                if (r.startLine() < range[0] && r.endLine() > range[1]) {
-                    if (!leftRegions().isEmpty()) {
-                        return new Plan(Outcome.TAKEN, null, Compat.listOf(describe(r) + " がかかっているが、left に禁止領域があるので left を採った"));
-                    }
-                    return new Plan(Outcome.PROTECTED, null,
-                            Compat.listOf("クラス " + left.classPath + " が " + describe(r) + " の中にある"));
-                }
-            }
-            return new Plan(Outcome.TAKEN, null, Compat.listOf());
+            first = range[0];
+            last = range[1];
         }
-        int first = right.declaration.firstLine();
-        int last = right.declaration.lastLine();
-        List<Region> inner = new ArrayList<>();
-        List<String> through = new ArrayList<>();
-        boolean leftHasRegions = !leftRegions().isEmpty();
-        for (Region r : regions()) {
-            if (r.startLine() < first && r.endLine() > last && leftHasRegions) {
-                // メンバーをまるごと含む right の領域。left に領域があれば left を優先する
-                through.add(describe(r) + " がかかっているが、left に禁止領域があるので left を採った");
-            } else if (r.startLine() < first || r.endLine() > last) {
-                return new Plan(Outcome.PROTECTED, null, Compat.listOf(describe(r) + " がメンバーの外まで続いている"));
-            } else {
-                inner.add(r);
+        for (Region r : diff.rightRegions.regions) {
+            if (r.kind() == leftRegion.kind() && r.id().equals(leftRegion.id()) && r.startLine() < first && r.endLine() > last) {
+                return true;
             }
         }
-        if (inner.isEmpty()) {
-            return new Plan(Outcome.TAKEN, String.join("\n", leftLines), through);
-        }
-        return merge(Regions.outermost(inner), rule, first, through);
+        return false;
     }
 
-    /**
-     * right の禁止領域を残し、それ以外を left の内容にする。
-     * left の禁止領域は必ず残す。right の領域が left の領域とぶつかるとき（同じ種類・番号、または同じ場所）は、
-     * left を優先して right の領域を採らない。
-     */
-    private Plan merge(List<Region> regions, RegionRule rule, int firstLine, List<String> through) {
-        List<String> rightLines = right.lines;
-        // right から領域の行を抜き、抜いた位置を覚える
-        List<String> rest = new ArrayList<>();
-        int[] anchor = new int[regions.size()];
-        int k = 0;
-        for (int i = 0; i < rightLines.size(); i++) {
-            if (k < regions.size() && i == regions.get(k).startLine() - firstLine) {
-                anchor[k] = rest.size();
-                i = regions.get(k).endLine() - firstLine;
-                k++;
-            } else {
-                rest.add(rightLines.get(i));
-            }
+    /** メンバーの記述の中にあるマーカーの行番号。 */
+    private static List<Integer> markerLines(Member m) {
+        Regions inside = Regions.parse(m.lines, m.declaration.firstLine());
+        List<Integer> lines = new ArrayList<>();
+        for (Region r : inside.regions) {
+            lines.add(r.startLine());
+            lines.add(r.endLine());
         }
-        // left の領域。base の行ごとに、その行を含むいちばん外側の領域を覚える
-        List<String> base = new ArrayList<>(leftLines);
-        List<Region> allLeft = Regions.parse(base, 0).regions;
-        List<Region> onLeft = Regions.outermost(allLeft);
-        int[] owner = new int[base.size()];
-        java.util.Arrays.fill(owner, -1);
-        for (int i = 0; i < onLeft.size(); i++) {
-            for (int line = onLeft.get(i).startLine(); line <= onLeft.get(i).endLine(); line++) {
-                owner[line] = i;
-            }
+        for (Marker marker : inside.unmatched) {
+            lines.add(marker.line());
         }
+        return lines;
+    }
 
-        List<AbstractDelta<String>> deltas = Lines.deltas(Lines.diff(rest, base, diff.options));
-        int[] at = new int[regions.size()];
-        boolean[] dropped = new boolean[regions.size()];
-        boolean[] removed = new boolean[base.size()];
-        List<String> notes = new ArrayList<>(through);
-        for (int r = 0; r < regions.size(); r++) {
-            Region region = regions.get(r);
-            if (allLeft.stream().anyMatch(l -> l.kind() == region.kind() && l.id().equals(region.id()))) {
-                dropped[r] = true; // 同じ領域が left にある。left のものを使う
-                notes.add(describe(region) + ": left の領域を採った。right の領域は採らなかった: " + inside(region));
-                continue;
+    /** メンバーを置き換える（または削除する）と結果からなくなる right の禁止領域の説明。 */
+    private static List<String> lost(Member m, List<Region> regions, String what) {
+        List<Integer> inside = markerLines(m);
+        List<Region> touched = new ArrayList<>();
+        for (Region r : regions) {
+            if (inside.contains(r.startLine()) || inside.contains(r.endLine())) {
+                touched.add(r); // メンバーをまるごと含む領域は、マーカーが外にあるので何も失わない
             }
-            int a = anchor[r];
-            AbstractDelta<String> touching = null;
-            int shift = 0;
-            for (AbstractDelta<String> d : deltas) {
-                int s = d.getSource().getPosition();
-                int z = d.getSource().size();
-                if (z == 0 ? a == s : a >= s && a <= s + z) {
-                    touching = d;
-                    break;
-                }
-                if (s + z <= a) {
-                    shift += d.getTarget().size() - z;
-                }
-            }
-            int before;
-            int after;
-            Place place;
-            if (touching == null) {
-                before = after = a + shift;
-                place = new Place(region, true, true, Compat.listOf());
+        }
+        List<String> result = new ArrayList<>();
+        for (Region r : Regions.outermost(touched)) {
+            if (inside.contains(r.startLine()) && inside.contains(r.endLine())) {
+                result.add("right の " + describe(r) + " " + what + ": " + inside(r));
             } else {
-                int s = touching.getSource().getPosition();
-                int z = touching.getSource().size();
-                int t = touching.getTarget().getPosition();
-                int w = touching.getTarget().size();
-                if (z > 0 && a == s) {
-                    before = after = t; // 直前の行は同じ。変わった行のかたまりの前
-                    place = new Place(region, true, false, Compat.listOf());
-                } else if (z > 0 && a == s + z) {
-                    before = after = t + w; // 直後の行は同じ。変わった行のかたまりの後ろ
-                    place = new Place(region, false, true, Compat.listOf());
-                } else {
-                    before = t;
-                    after = t + w;
-                    place = new Place(region, z == 0, z == 0, Compat.copyOf(touching.getTarget().getLines()));
-                }
-            }
-            String where = describe(region);
-            int clash = -1;
-            for (int i = before; i < after && clash < 0; i++) {
-                clash = owner[i];
-            }
-            if (clash < 0 && before == after && before > 0 && before < base.size() && owner[before] == owner[before - 1]) {
-                clash = owner[before]; // 置き場所が left の領域の中
-            }
-            if (clash >= 0) {
-                dropped[r] = true; // 同じ場所に left の領域がある。left を優先する
-                notes.add(where + ": left の " + describe(onLeft.get(clash)) + " とぶつかるので採らなかった: " + inside(region));
-                continue;
-            }
-            Placement placement = rule.decide(place);
-            switch (placement) {
-                case HERE:
-                case BEFORE_LEFT_LINES:
-                    at[r] = before;
-                    break;
-                case AFTER_LEFT_LINES:
-                    at[r] = after;
-                    break;
-                case REPLACE_LEFT_LINES:
-                    at[r] = before;
-                    for (int i = before; i < after; i++) {
-                        removed[i] = true;
-                    }
-                    if (after > before) {
-                        notes.add(where + ": left の " + (after - before) + " 行を採らなかった: "
-                                + String.join(" / ", base.subList(before, after).stream().map(Compat::strip).collect(java.util.stream.Collectors.toList())));
-                    }
-                    break;
-                case DROP_REGION:
-                    dropped[r] = true;
-                    notes.add(where + ": 領域を捨てた");
-                    break;
-                default: {
-                    String reason = !place.anchoredBefore() && !place.anchoredAfter()
-                            ? "前後の行がどちらも変更されている"
-                            : "その位置に left だけの行がある";
-                    return new Plan(Outcome.CONFLICT, null, Compat.listOf(where + ": " + reason));
-                }
-            }
-            if (!dropped[r] && !(placement == Placement.REPLACE_LEFT_LINES && after > before)) {
-                notes.add(where + " を残した");
+                result.add("right の " + describe(r) + " のマーカーの片方がなくなった");
             }
         }
-
-        List<String> out = new ArrayList<>();
-        for (int i = 0; i <= base.size(); i++) {
-            for (int r = 0; r < regions.size(); r++) {
-                if (!dropped[r] && at[r] == i) {
-                    Region region = regions.get(r);
-                    out.addAll(rightLines.subList(region.startLine() - firstLine, region.endLine() - firstLine + 1));
-                }
-            }
-            if (i < base.size() && !removed[i]) {
-                out.add(base.get(i));
-            }
-        }
-        return new Plan(Outcome.MERGED, String.join("\n", out), notes);
+        return result;
     }
 }

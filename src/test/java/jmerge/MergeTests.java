@@ -96,9 +96,6 @@ public final class MergeTests {
             + "    /** left doc */\n"
             + "    int calc(int a) {\n"
             + "        validate(a);\n"
-            + "        // ADD開始 <K-12>\n"
-            + "        audit(a);\n"
-            + "        // ADD終了 <K-12>\n"
             + "        int r = a * 2;\n"
             + "        return r;\n"
             + "    }\n"
@@ -124,8 +121,9 @@ public final class MergeTests {
         regions();
         markersInStrings();
         merging();
-        regionRules();
-        leftRegionsWin();
+        regionsWhenTaking();
+        comments();
+        rightComments();
         review();
         folder();
 
@@ -240,7 +238,8 @@ public final class MergeTests {
         eq("only line comments are markers", "DEL <3> 7-8 0",
                 str.regions().stream().map(r -> r.kind() + " <" + r.id() + "> " + r.startLine() + "-" + r.endLine()).collect(Collectors.joining(", "))
                         + " " + str.unmatchedMarkers().size());
-        eq("a member with marker text in a string can be dropped", "TAKEN", pair(str, "A#s").drop().toString());
+        pair(str, "A#s").drop();
+        eq("a member with marker text in a string can be dropped", "false", String.valueOf(str.result().contains("String s")));
     }
 
     // ---------------------------------------------------------------- マージ
@@ -250,19 +249,23 @@ public final class MergeTests {
         eq("no operations: the right text", RIGHT, none.result());
 
         MemberDiff d = diff(LEFT, RIGHT);
-        eq("preview of a merge", "/** left doc */\nint calc(int a) {\n    validate(a);\n    // ADD開始 <K-12>\n    audit(a);\n    // ADD終了 <K-12>\n    int r = a * 2;\n    return r;\n}",
+        eq("preview is the left text", "/** left doc */\nint calc(int a) {\n    validate(a);\n    int r = a * 2;\n    return r;\n}",
                 pair(d, "Foo#calc(int)").preview());
         eq("preview does not decide", RIGHT, d.result());
-        eq("takeLeft outcomes", "TAKEN TAKEN TAKEN MERGED TAKEN",
-                pair(d, "Foo#plain(int)").takeLeft() + " " + pair(d, "Foo#onlyLeft").takeLeft() + " " + pair(d, "Foo#commentOnly()").takeLeft()
-                        + " " + pair(d, "Foo#calc(int)").takeLeft() + " " + pair(d, "Foo#leftOnly()").takeLeft());
-        eq("drop outcomes", "PROTECTED TAKEN", pair(d, "Foo#rightOnly()").drop() + " " + pair(d, "Foo#rightOnly2()").drop());
+        pair(d, "Foo#plain(int)").takeLeft();
+        pair(d, "Foo#onlyLeft").takeLeft();
+        pair(d, "Foo#commentOnly()").takeLeft();
+        pair(d, "Foo#calc(int)").takeLeft();
+        pair(d, "Foo#leftOnly()").takeLeft();
+        pair(d, "Foo#rightOnly2()").drop();
         eq("merged result", MERGED, d.result());
         eq("result twice", MERGED, d.result());
         eq("merged result is Java", "8", String.valueOf(JavaSource.parse(d.result()).methods().size() + JavaSource.parse(d.result()).fields().size()));
-        eq("report has the outcome", "true", String.valueOf(d.report().contains("Foo#calc(int)") && d.report().contains("MERGED")
-                && d.report().contains("PROTECTED")));
-        eq("outcome is kept on the pair", "MERGED", String.valueOf(pair(d, "Foo#calc(int)").outcome()));
+        eq("report: what was done, and the right region that was not taken", "true", String.valueOf(
+                d.report().contains("Foo#calc(int)") && d.report().contains("takeLeft") && d.report().contains("drop")
+                        && d.report().contains("right の ADD <K-12> は採用しなかった: audit(a);")));
+        eq("the note is kept on the pair", "[right の ADD <K-12> は採用しなかった: audit(a);]", pair(d, "Foo#calc(int)").notes().toString());
+        eq("no note without a region", "[]", pair(d, "Foo#plain(int)").notes().toString());
 
         MemberDiff after = diff("class A {\n    void n() {}\n}\n", "class A {\n    // ADD開始 <1>\n    void m() {}\n    // ADD終了 <1>\n}\n");
         pair(after, "A#n()").takeLeft();
@@ -293,151 +296,236 @@ public final class MergeTests {
         throwsEx("drop on a left-only pair", IllegalStateException.class, () -> pair(diff(LEFT, RIGHT), "Foo#leftOnly()").drop());
         throwsEx("left-only member of a class the right does not have", IllegalArgumentException.class,
                 () -> diff("class A {\n    class In {\n        void f() {}\n    }\n}\n", "class A {\n}\n").pairs().get(0).takeLeft());
-
-        MemberDiff whole = diff(cls("void f() {\n    left();\n}\n"), cls("// MOD開始 <9>\nvoid f() {\n    right();\n}\n// MOD終了 <9>\n"));
-        eq("member inside a region", "PROTECTED", whole.pairs().get(0).takeLeft().toString());
-        eq("protected: unchanged", cls("// MOD開始 <9>\nvoid f() {\n    right();\n}\n// MOD終了 <9>\n"), whole.result());
-        MemberDiff straddle = diff(cls("void f() {\n    left();\n}\n"), cls("void f() {\n    // ADD開始 <9>\n    right();\n}\nvoid g() {\n    // ADD終了 <9>\n}\n"));
-        eq("region that leaves the member", "PROTECTED", straddle.pairs().get(0).takeLeft().toString());
-        MemberDiff into = diff("class A {\n    class In {\n        void f() {}\n    }\n}\n",
-                "// ADD開始 <c>\nclass A {\n    class In {\n    }\n}\n// ADD終了 <c>\n");
-        eq("adding into a class inside a region", "PROTECTED", into.pairs().get(0).takeLeft().toString());
     }
 
-    // ---------------------------------------------------------------- 禁止領域の置き場所
+    // ---------------------------------------------------------------- 禁止領域: left のものは必ず残る。right のものは持ち込まない
 
-    private static String merged(String left, String right, RegionRule rule) {
+    /** left を採用した結果と、その説明。 */
+    private static String taken(String left, String right) {
         MemberDiff d = diff(cls(left), cls(right));
-        MemberPair p = d.pairs().get(0);
-        Outcome o = rule == null ? p.takeLeft() : p.takeLeft(rule);
-        return o + "\n" + d.result();
+        d.pairs().get(0).takeLeft();
+        return d.result();
     }
-
-    private static void regionRules() {
-        String region = "// ADD開始 <X>\nx();\n// ADD終了 <X>\n";
-        String right = "int f() {\n    a1();\n" + Compat.indent(region, 4) + "    b1();\n    return 0;\n}\n";
-        String left = "int f() {\n    a2();\n    b2();\n    return 0;\n}\n";
-        eq("both neighbours changed: conflict, nothing happens", "CONFLICT\n" + cls(right), merged(left, right, null));
-        eq("rule: after the left lines", "MERGED\n" + cls("int f() {\n    a2();\n    b2();\n" + Compat.indent(region, 4) + "    return 0;\n}\n"),
-                merged(left, right, place -> Placement.AFTER_LEFT_LINES));
-        eq("rule: before the left lines", "MERGED\n" + cls("int f() {\n" + Compat.indent(region, 4) + "    a2();\n    b2();\n    return 0;\n}\n"),
-                merged(left, right, place -> Placement.BEFORE_LEFT_LINES));
-        eq("rule: replace the left lines", "MERGED\n" + cls("int f() {\n" + Compat.indent(region, 4) + "    return 0;\n}\n"),
-                merged(left, right, place -> Placement.REPLACE_LEFT_LINES));
-        eq("rule: drop the region", "MERGED\n" + cls(left), merged(left, right, place -> Placement.DROP_REGION));
-        StringBuilder seen = new StringBuilder();
-        merged(left, right, place -> {
-            seen.append(place.region().kind()).append(' ').append(place.region().id()).append(' ').append(place.anchoredBefore())
-                    .append(' ').append(place.anchoredAfter()).append(' ').append(place.leftOnlyLines());
-            return Placement.CONFLICT;
-        });
-        eq("what the rule sees", "ADD X false false [    a2();,     b2();]", seen.toString());
-
-        eq("line before is the same", "MERGED\n" + cls("int f() {\n    a1();\n" + Compat.indent(region, 4) + "    b2();\n    return 1;\n}\n"),
-                merged("int f() {\n    a1();\n    b2();\n    return 1;\n}\n", right, null));
-        eq("line after is the same", "MERGED\n" + cls("int f() {\n    a2();\n    a3();\n" + Compat.indent(region, 4) + "    b1();\n    return 0;\n}\n"),
-                merged("int f() {\n    a2();\n    a3();\n    b1();\n    return 0;\n}\n", right, null));
-        eq("neighbours changed but the left has no lines there", "MERGED\n" + cls("int f() {\n" + Compat.indent(region, 4) + "    return 0;\n}\n"),
-                merged("int f() {\n    return 0;\n}\n", right, null));
-        eq("region at the very start and end of the body", "MERGED\n"
-                        + cls("void f() {\n    // ADD開始 <1>\n    first();\n    // ADD終了 <1>\n    newMid();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n"),
-                merged("void f() {\n    newMid();\n}\n",
-                        "void f() {\n    // ADD開始 <1>\n    first();\n    // ADD終了 <1>\n    mid();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n", null));
-
-        String mod = "void g() {\n    start();\n    // MOD開始 <M-1>\n    newWay();\n    // MOD終了 <M-1>\n    end();\n    tail(1);\n}\n";
-        MemberDiff m = diff(cls("void g() {\n    start();\n    oldWay();\n    end();\n    tail(2);\n}\n"), cls(mod));
-        eq("MOD: the left lines at that place are not taken", "MERGED", m.pairs().get(0).takeLeft().toString());
-        eq("MOD result", cls(mod.replace("tail(1)", "tail(2)")), m.result());
-        eq("report names the lines that were not taken", "true", String.valueOf(m.report().contains("oldWay();")));
-        eq("DEL works the same", "MERGED\n" + cls(mod.replace("MOD", "DEL").replace("tail(1)", "tail(2)")),
-                merged("void g() {\n    start();\n    oldWay();\n    end();\n    tail(2);\n}\n", mod.replace("MOD", "DEL"), null));
-        eq("ADD with left lines at that place: conflict", "CONFLICT\n" + cls(mod.replace("MOD", "ADD")),
-                merged("void g() {\n    start();\n    oldWay();\n    end();\n    tail(2);\n}\n", mod.replace("MOD", "ADD"), null));
-
-        eq("a region only the left has comes along as text", "TAKEN\n" + cls("int f() {\n    // ADD開始 <L>\n    l();\n    // ADD終了 <L>\n    return 0;\n}\n"),
-                merged("int f() {\n    // ADD開始 <L>\n    l();\n    // ADD終了 <L>\n    return 0;\n}\n", "int f() {\n    return 1;\n}\n", null));
-        eq("nested regions move as one", "MERGED\n" + cls("int f() {\n    a1();\n    // ADD開始 <X>\n    // MOD開始 <Y>\n    y();\n    // MOD終了 <Y>\n    // ADD終了 <X>\n    b2();\n}\n"),
-                merged("int f() {\n    a1();\n    b2();\n}\n", "int f() {\n    a1();\n    // ADD開始 <X>\n    // MOD開始 <Y>\n    y();\n    // MOD終了 <Y>\n    // ADD終了 <X>\n    b1();\n}\n", null));
-
-        MemberDiff global = MemberDiff.of(JavaSource.parse(cls(left)), JavaSource.parse(cls(right)),
-                Options.defaults().regionRule(place -> Placement.AFTER_LEFT_LINES));
-        eq("rule given as an option", "MERGED", global.pairs().get(0).takeLeft().toString());
-        MemberDiff prev = diff(cls(left), cls(right));
-        eq("preview of a conflict", "true", String.valueOf(prev.pairs().get(0).preview() == null));
-        eq("conflict reason in the report", "true", String.valueOf(merged(left, right, null) != null && reportOf(left, right).contains("CONFLICT")
-                && reportOf(left, right).contains("<X>")));
-    }
-
-    // ---------------------------------------------------------------- left の禁止領域（必ず残す。right とぶつかれば left を優先）
 
     private static String notesOf(String left, String right) {
         MemberDiff d = diff(cls(left), cls(right));
         d.pairs().get(0).takeLeft();
-        return String.join(" | ", d.pairs().get(0).notes()) + "\n" + d.report();
+        return String.join(" | ", d.pairs().get(0).notes());
     }
 
-    private static void leftRegionsWin() {
-        String leftX = "// ADD開始 <X>\nleftVersion();\n// ADD終了 <X>\n";
+    private static void regionsWhenTaking() {
         String rightX = "// ADD開始 <X>\nx();\n// ADD終了 <X>\n";
-        String left = "int f() {\n    a1();\n" + Compat.indent(leftX, 4) + "    b2();\n    return 0;\n}\n";
         String right = "int f() {\n    a1();\n" + Compat.indent(rightX, 4) + "    b1();\n    return 0;\n}\n";
-        eq("the same region on both sides: the left one wins", "MERGED\n" + cls(left), merged(left, right, null));
-        eq("the right region that lost is named", "true", String.valueOf(notesOf(left, right).startsWith("ADD <X>: left の領域を採った")
-                && notesOf(left, right).contains("x();")));
-        eq("the same region, both neighbours changed: still the left one", "MERGED\n" + cls(left.replace("a1()", "a2()")),
-                merged(left.replace("a1()", "a2()"), right, null));
-        eq("the rule is not asked about a region that lost", "MERGED\n" + cls(left),
-                merged(left, right, place -> Placement.CONFLICT));
-        eq("the same number but another kind is another region", "MERGED\n"
-                        + cls("int f() {\n    a1();\n" + Compat.indent(rightX, 4) + "    // MOD開始 <X>\n    l();\n    // MOD終了 <X>\n    b2();\n    return 0;\n}\n"),
-                merged("int f() {\n    a1();\n    // MOD開始 <X>\n    l();\n    // MOD終了 <X>\n    b2();\n    return 0;\n}\n", right,
-                        place -> Placement.AFTER_LEFT_LINES));
+        String left = "int f() {\n    a2();\n    b2();\n    return 0;\n}\n";
+        eq("a right region inside the member is not brought over", cls(left), taken(left, right));
+        eq("it is named in the notes", "right の ADD <X> は採用しなかった: x();", notesOf(left, right));
+        eq("MOD and DEL are the same", cls(left) + cls(left), taken(left, right.replace("ADD", "MOD")) + taken(left, right.replace("ADD", "DEL")));
+        String nested = "int f() {\n    a1();\n    // ADD開始 <X>\n    // MOD開始 <Y>\n    y();\n    // MOD終了 <Y>\n    // ADD終了 <X>\n    b1();\n}\n";
+        eq("nested right regions", cls(left), taken(left, nested));
+        eq("nested: the outer one is named, with what was inside", "right の ADD <X> は採用しなかった: // MOD開始 <Y> / y(); / // MOD終了 <Y>",
+                notesOf(left, nested));
+        eq("two right regions", "right の ADD <1> は採用しなかった: first(); | right の DEL <2> は採用しなかった: // last();",
+                notesOf("void f() {\n    mid2();\n}\n",
+                        "void f() {\n    // ADD開始 <1>\n    first();\n    // ADD終了 <1>\n    mid();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n"));
 
         String leftL = "// ADD開始 <L>\nl();\n// ADD終了 <L>\n";
-        eq("different regions at different places: both stay", "MERGED\n"
-                        + cls("int f() {\n" + Compat.indent(leftL, 4) + "    a1();\n" + Compat.indent(rightX, 4) + "    b2();\n    return 0;\n}\n"),
-                merged("int f() {\n" + Compat.indent(leftL, 4) + "    a1();\n    b2();\n    return 0;\n}\n",
-                        "int f() {\n    a1();\n" + Compat.indent(rightX, 4) + "    b1();\n    return 0;\n}\n", null));
-        String clashLeft = "int f() {\n    a1();\n" + Compat.indent(leftL, 4) + "    b1();\n    return 2;\n}\n";
-        eq("different regions at the same place: the left one wins", "MERGED\n" + cls(clashLeft), merged(clashLeft, right, null));
-        eq("a clash is not left to the rule", "MERGED\n" + cls(clashLeft), merged(clashLeft, right, place -> Placement.REPLACE_LEFT_LINES));
-        eq("the clash is named", "true", String.valueOf(notesOf(clashLeft, right).startsWith("ADD <X>: left の ADD <L> とぶつかるので採らなかった")
-                && notesOf(clashLeft, right).contains("x();")));
-        String partLeft = "int f() {\n    a1();\n    extra();\n" + Compat.indent(leftL, 4) + "    b1();\n    return 2;\n}\n";
-        eq("left lines that only partly are a region: still a clash", "MERGED\n" + cls(partLeft), merged(partLeft, right, null));
-        String mod = "void g() {\n    start();\n    // MOD開始 <M-1>\n    newWay();\n    // MOD終了 <M-1>\n    end();\n}\n";
-        String modLeft = "void g() {\n    start();\n" + Compat.indent(leftL, 4) + "    end();\n}\n";
-        eq("a MOD region never replaces a left region", "MERGED\n" + cls(modLeft), merged(modLeft, mod, null));
-        eq("two right regions: one loses, one stays", "MERGED\n"
-                        + cls("void f() {\n" + Compat.indent(leftX, 4) + "    mid2();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n"),
-                merged("void f() {\n" + Compat.indent(leftX, 4) + "    mid2();\n}\n",
-                        "void f() {\n" + Compat.indent(rightX, 4) + "    mid();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n", null));
-        eq("nested on the right, the outer one on the left: the left one wins", "MERGED\n" + cls("int f() {\n    a1();\n" + Compat.indent(leftX, 4) + "    b2();\n}\n"),
-                merged("int f() {\n    a1();\n" + Compat.indent(leftX, 4) + "    b2();\n}\n",
-                        "int f() {\n    a1();\n    // ADD開始 <X>\n    // MOD開始 <Y>\n    y();\n    // MOD終了 <Y>\n    // ADD終了 <X>\n    b1();\n}\n", null));
+        String withL = "int f() {\n    a2();\n" + Compat.indent(leftL, 4) + "    return 0;\n}\n";
+        eq("a left region always comes along", cls(withL), taken(withL, "int f() {\n    return 1;\n}\n"));
+        eq("left region and right region: only the left one is in the result", cls(withL), taken(withL, right));
+        String leftX = "int f() {\n    a1();\n    // ADD開始 <X>\n    leftVersion();\n    // ADD終了 <X>\n    b1();\n    return 0;\n}\n";
+        eq("the same region on both sides: the left one", cls(leftX), taken(leftX, right));
+        MemberDiff d = diff(cls(withL), cls(right));
+        eq("regions can be read from both sides", "L X", d.pairs().get(0).leftRegions().get(0).id() + " " + d.pairs().get(0).regions().get(0).id());
+        eq("preview is the left text, with its region", "true", String.valueOf(d.pairs().get(0).preview().contains("l();")
+                && !d.pairs().get(0).preview().contains("x();")));
 
-        String inside = "void f() {\n" + Compat.indent(leftL, 4) + "    left();\n}\n";
         String wholeRight = "// MOD開始 <9>\nvoid f() {\n    right();\n}\n// MOD終了 <9>\n";
-        eq("member inside a right region, left has a region: the left is taken", "TAKEN\n" + cls("// MOD開始 <9>\n" + inside + "// MOD終了 <9>\n"),
-                merged(inside, wholeRight, null));
-        eq("taking through a region is named", "true", String.valueOf(notesOf(inside, wholeRight).startsWith("MOD <9> がかかっているが、left に禁止領域があるので left を採った")));
-        eq("the left region may also be around the member", "TAKEN\n" + cls("// MOD開始 <9>\nvoid f() {\n    left();\n}\n// MOD終了 <9>\n"),
-                merged("// ADD開始 <L>\nvoid f() {\n    left();\n}\n// ADD終了 <L>\n", wholeRight, null));
-        eq("a right region that leaves the member cannot be cut: protected", "PROTECTED",
-                merged(inside, "void f() {\n    // ADD開始 <9>\n    right();\n}\nvoid g() {\n    // ADD終了 <9>\n}\n", null).split("\n")[0]);
+        eq("a right region around the member: the member is replaced, the markers outside it stay",
+                cls("// MOD開始 <9>\nvoid f() {\n    left();\n}\n// MOD終了 <9>\n"), taken("void f() {\n    left();\n}\n", wholeRight));
+        eq("nothing was lost, so no note", "", notesOf("void f() {\n    left();\n}\n", wholeRight));
+        String wrappedLeft = "// ADD開始 <L>\nvoid f() {\n    left();\n}\n// ADD終了 <L>\n";
+        String plainRight = "void f() {\n    right();\n}\n";
+        eq("left markers around the member come along", cls(wrappedLeft), taken(wrappedLeft, plainRight));
+        eq("and that is named", "left の ADD <L> のマーカーも結果に入れた", notesOf(wrappedLeft, plainRight));
+        eq("inside the right markers that are around the member", cls("// MOD開始 <9>\n" + wrappedLeft + "// MOD終了 <9>\n"),
+                taken(wrappedLeft, wholeRight));
+        eq("the same region is already around the right member: not twice", cls(wrappedLeft),
+                taken(wrappedLeft, "// ADD開始 <L>\n" + plainRight + "// ADD終了 <L>\n"));
+        eq("nested left regions around the member",
+                cls("// ADD開始 <O>\n// MOD開始 <I>\nvoid f() {\n    left();\n}\n// MOD終了 <I>\n// ADD終了 <O>\n"),
+                taken("// ADD開始 <O>\n// MOD開始 <I>\nvoid f() {\n    left();\n}\n// MOD終了 <I>\n// ADD終了 <O>\n", plainRight));
+        eq("above the comment that belongs to the member", cls("// ADD開始 <L>\n/** doc */\nvoid f() {\n    left();\n}\n// ADD終了 <L>\n"),
+                taken("// ADD開始 <L>\n/** doc */\nvoid f() {\n    left();\n}\n// ADD終了 <L>\n", plainRight));
+        eq("a left region around several members: the taken member gets its own markers",
+                cls("// ADD開始 <L>\nvoid f() {\n    left();\n}\n// ADD終了 <L>\n\nvoid g() {}\n"),
+                taken("// ADD開始 <L>\nvoid f() {\n    left();\n}\n\nvoid g() {}\n// ADD終了 <L>\n", plainRight + "\nvoid g() {}\n"));
+        eq("a field", cls("// MOD開始 <L>\nint a = 1;\n// MOD終了 <L>\n"), taken("// MOD開始 <L>\nint a = 1;\n// MOD終了 <L>\n", "int a = 2;\n"));
+        eq("markers written in another way are written in the usual way", cls(wrappedLeft),
+                taken("//ADD開始<L>\nvoid f() {\n    left();\n}\n//  ADD終了  <L>\n", plainRight));
+        MemberDiff wc = diff(cls(wrappedLeft), cls(plainRight));
+        wc.pairs().get(0).takeLeftBeforeComment("採用");
+        eq("with a comment: the comment is inside the markers", cls("// ADD開始 <L>\n// 採用\nvoid f() {\n    left();\n}\n// ADD終了 <L>\n"), wc.result());
+        eq("result twice", wc.result(), wc.result());
+        MemberDiff addW = diff("class A {\n    void m() {}\n\n    // ADD開始 <L>\n    /** doc */\n    void n() {}\n    // ADD終了 <L>\n}\n", "class A {\n    void m() {}\n}\n");
+        pair(addW, "A#n()").takeLeft();
+        eq("a member that is added, with its markers", "class A {\n    void m() {}\n\n    // ADD開始 <L>\n    /** doc */\n    void n() {}\n    // ADD終了 <L>\n}\n", addW.result());
+        pair(addW, "A#n()").comment("追加");
+        eq("added, with markers and a comment", "class A {\n    void m() {}\n\n    // ADD開始 <L>\n    // 追加\n    /** doc */\n    void n() {}\n    // ADD終了 <L>\n}\n", addW.result());
+        MemberDiff addCrlf = diff("class A {\n    // ADD開始 <L>\n    int n;\n    // ADD終了 <L>\n}\n", "class A {\r\n    int m;\r\n}\r\n");
+        addCrlf.pairs().stream().filter(x -> x.status() == Status.LEFT_ONLY).findFirst().get().takeLeft();
+        eq("added field, line ends of the right source", "class A {\r\n    int m;\r\n    // ADD開始 <L>\r\n    int n;\r\n    // ADD終了 <L>\r\n}\r\n", addCrlf.result());
+        eq("a left region that leaves the member: only the marker inside comes along, and that is named",
+                "left の ADD <L> のマーカーの片方がメンバーの外にあるので、結果に入っていない",
+                notesOf("void f() {\n    // ADD開始 <L>\n    left();\n}\nvoid g() {\n    // ADD終了 <L>\n}\n", plainRight + "void g() {\n}\n"));
+        String straddle = "void f() {\n    // ADD開始 <9>\n    right();\n}\nvoid g() {\n    // ADD終了 <9>\n}\n";
+        eq("a right region that leaves the member: the member is replaced all the same",
+                cls("void f() {\n    left();\n}\nvoid g() {\n    // ADD終了 <9>\n}\n"), taken("void f() {\n    left();\n}\n", straddle));
+        eq("the marker that loses its partner is named", "right の ADD <9> のマーカーの片方がなくなった", notesOf("void f() {\n    left();\n}\n", straddle));
+
         MemberDiff into = diff("class A {\n    class In {\n        void f() {\n            // ADD開始 <L>\n            l();\n            // ADD終了 <L>\n        }\n    }\n}\n",
                 "// ADD開始 <c>\nclass A {\n    class In {\n    }\n}\n// ADD終了 <c>\n");
-        eq("adding a member with a region into a class inside a right region", "TAKEN", into.pairs().get(0).takeLeft().toString());
-        eq("added", "true", String.valueOf(into.result().contains("// ADD開始 <L>") && into.result().startsWith("// ADD開始 <c>\n")));
-        MemberDiff d = diff(cls(left), cls(right));
-        eq("preview shows the left region", "true", String.valueOf(d.pairs().get(0).preview().contains("leftVersion();")
-                && !d.pairs().get(0).preview().contains("x();")));
+        into.pairs().get(0).takeLeft();
+        eq("adding into a class inside a right region", "true", String.valueOf(into.result().contains("// ADD開始 <L>")
+                && into.result().startsWith("// ADD開始 <c>\n") && into.result().contains("void f() {")));
+
+        MemberDiff dropped = diff("class A {\n}\n", cls("void f() {\n    // ADD開始 <X>\n    x();\n    // ADD終了 <X>\n}\n\nvoid g() {}\n"));
+        dropped.pairs().get(0).drop();
+        eq("drop: a member with a right region is removed too", "true", String.valueOf(!dropped.result().contains("f()")
+                && !dropped.result().contains("ADD") && dropped.result().contains("void g() {}")));
+        eq("drop: the region is named", "[right の ADD <X> ごと削除した: x();]", dropped.pairs().get(0).notes().toString());
+        MemberDiff wrapped = diff("class A {\n}\n", cls(wholeRight + "\nvoid g() {}\n"));
+        wrapped.pairs().get(0).drop();
+        eq("drop: a member inside a right region, the markers stay", cls("// MOD開始 <9>\n// MOD終了 <9>\n\nvoid g() {}\n"), wrapped.result());
     }
 
-    private static String reportOf(String left, String right) {
+    // ---------------------------------------------------------------- left を採用したメンバーに付けるコメント
+
+    private static String commented(String left, String right, String comment) {
         MemberDiff d = diff(cls(left), cls(right));
-        d.pairs().get(0).takeLeft();
-        return d.report();
+        MemberPair p = d.pairs().get(0);
+        p.takeLeft();
+        p.comment(comment);
+        return d.result();
+    }
+
+    private static void comments() {
+        String left = "int f() {\n    return 1;\n}\n";
+        String right = "int f() {\n    return 2;\n}\n";
+        eq("a comment above the taken member", cls("// old から採用\n" + left), commented(left, right, "old から採用"));
+        eq("result twice", "true", String.valueOf(commented(left, right, "x").equals(commented(left, right, "x"))));
+        eq("several lines", cls("// 1 行目\n// 2 行目\n" + left), commented(left, right, "1 行目\n2 行目"));
+        eq("a line that is already a comment stays", cls("// TAKEN <K-1>\n" + left), commented(left, right, "// TAKEN <K-1>"));
+        eq("a block comment stays", cls("/* from old */\n" + left), commented(left, right, "/* from old */"));
+        eq("above the comment that belongs to the member", cls("// 採用\n/** doc */\n" + left),
+                commented("/** doc */\n" + left, "/** old doc */\n" + right, "採用"));
+        eq("null or empty: no comment", cls(left) + cls(left), commented(left, right, null) + commented(left, right, ""));
+        eq("a field", cls("// 採用\nint a = 1;\n"), commented("int a = 1;\n", "int a = 2;\n", "採用"));
+
+        MemberDiff d = diff(cls(left), cls(right));
+        MemberPair p = d.pairs().get(0);
+        eq("returns the pair, and can be read back", "// 採用", p.comment("採用").comment());
+        eq("without takeLeft the comment is not written", cls(right), d.result());
+        p.takeLeft();
+        eq("order of the calls does not matter", cls("// 採用\n" + left), d.result());
+        p.comment(null);
+        eq("cleared", cls(left) + "null", d.result() + p.comment());
+        p.comment("採用");
+        p.keepRight();
+        eq("keepRight: not written", cls(right), d.result());
+
+        MemberDiff added = diff("class A {\n    void m() {}\n\n    /** doc */\n    void n() {}\n}\n", "class A {\n    void m() {}\n}\n");
+        pair(added, "A#n()").takeLeft();
+        pair(added, "A#n()").comment("old から追加");
+        eq("a member that is added", "class A {\n    void m() {}\n\n    // old から追加\n    /** doc */\n    void n() {}\n}\n", added.result());
+
+        MemberDiff gone = diff("class A {\n}\n", "class A {\n    void f() {}\n\n    void g() {}\n}\n");
+        gone.pairs().get(0).drop();
+        gone.pairs().get(0).comment("消した");
+        eq("drop: nothing to put the comment on", "true", String.valueOf(!gone.result().contains("消した") && !gone.result().contains("f()")));
+
+        MemberDiff one = diff(cls(left), cls(right));
+        one.pairs().get(0).takeLeftBeforeComment("old から採用");
+        eq("takeLeftBeforeComment: take and comment in one call", cls("// old から採用\n" + left), one.result());
+        eq("it is the same as takeLeft and comment", "// old から採用", one.pairs().get(0).comment());
+        MemberDiff badComment = diff(cls(left), cls(right));
+        throwsEx("takeLeftBeforeComment checks the comment first", IllegalArgumentException.class, () -> badComment.pairs().get(0).takeLeftBeforeComment("/* open"));
+        eq("and then nothing was taken", cls(right), badComment.result());
+
+        String region = "    // ADD開始 <X>\n    x();\n    // ADD終了 <X>\n";
+        MemberDiff withRegion = diff(cls("int f() {\n    a();\n    return 1;\n}\n"), cls("int f() {\n    a();\n" + region + "    return 2;\n}\n"));
+        withRegion.pairs().get(0).takeLeftBeforeComment("採用");
+        eq("a member whose right side has a region", cls("// 採用\nint f() {\n    a();\n    return 1;\n}\n"), withRegion.result());
+
+        MemberDiff crlf = diff("class A {\n    void f() {\n        old();\n    }\n}\n", "class A {\r\n    void f() {\r\n        fresh();\r\n    }\r\n}\r\n");
+        crlf.pairs().get(0).takeLeft();
+        crlf.pairs().get(0).comment("a\nb");
+        eq("line ends of the right source", "class A {\r\n    // a\r\n    // b\r\n    void f() {\r\n        old();\r\n    }\r\n}\r\n", crlf.result());
+        MemberDiff tabs = diff("class A {\n\tvoid f() {\n\t\told();\n\t}\n}\n", "class A {\n\tvoid f() {\n\t\tfresh();\n\t}\n}\n");
+        tabs.pairs().get(0).takeLeft();
+        tabs.pairs().get(0).comment("採用");
+        eq("indent of the right source", "class A {\n\t// 採用\n\tvoid f() {\n\t\told();\n\t}\n}\n", tabs.result());
+        eq("the report shows the comment", "true", String.valueOf(tabs.report().contains("コメント: // 採用")));
+        throwsEx("a comment that would break the source", IllegalArgumentException.class, () -> diff(cls(left), cls(right)).pairs().get(0).comment("/* a */ int x;"));
+        eq("the end of a block comment inside a line comment is harmless", cls("// a */ b\n" + left), commented(left, right, "a */ b"));
+        throwsEx("an unclosed block comment", IllegalArgumentException.class, () -> diff(cls(left), cls(right)).pairs().get(0).comment("/* open"));
+    }
+
+    // ---------------------------------------------------------------- right を残したメンバーに付けるコメント
+
+    private static void rightComments() {
+        String left = "int f() {\n    return 1;\n}\n";
+        String right = "int f() {\n    return 2;\n}\n";
+        MemberDiff d = diff(cls(left), cls(right));
+        MemberPair p = d.pairs().get(0);
+        p.takeRightBeforeComment("new のまま");
+        eq("takeRightBeforeComment: right stays, with a comment above", cls("// new のまま\n" + right), d.result());
+        eq("it can be read back", "// new のまま", p.comment());
+        eq("the report shows it", "true", String.valueOf(d.report().contains("takeRight") && d.report().contains("コメント: // new のまま")));
+        p.takeLeftBeforeComment("old から採用");
+        eq("takeLeftBeforeComment after it wins", cls("// old から採用\n" + left), d.result());
+        p.takeRightBeforeComment("やっぱり new");
+        eq("and back again", cls("// やっぱり new\n" + right), d.result());
+        p.keepRight();
+        eq("keepRight: not written", cls(right), d.result());
+
+        MemberDiff doc = diff(cls("/** old doc */\n" + left), cls("/** doc */\n" + right));
+        doc.pairs().get(0).takeRightBeforeComment("1 行目\n2 行目");
+        eq("above the comment that belongs to the member", cls("// 1 行目\n// 2 行目\n/** doc */\n" + right), doc.result());
+        MemberDiff block = diff(cls(left), cls(right));
+        block.pairs().get(0).takeRightBeforeComment("/* new のまま */");
+        eq("a block comment stays", cls("/* new のまま */\n" + right), block.result());
+        MemberDiff none = diff(cls(left), cls(right));
+        none.pairs().get(0).takeRightBeforeComment(null);
+        eq("null: right stays and nothing is written", cls(right), none.result());
+
+        MemberDiff same = diff(cls(right), cls(right));
+        same.pairs().get(0).takeRightBeforeComment("確認済み");
+        eq("a member that is the same on both sides", cls("// 確認済み\n" + right), same.result());
+        MemberDiff only = diff("class A {\n}\n", "class A {\n    void f() {}\n\n    int a = 1;\n}\n");
+        pair(only, "A#f()").takeRightBeforeComment("new だけ");
+        pair(only, "A#a").takeRightBeforeComment("フィールド");
+        eq("right-only members, a method and a field", "class A {\n    // new だけ\n    void f() {}\n\n    // フィールド\n    int a = 1;\n}\n", only.result());
+        MemberDiff leftOnly = diff("class A {\n    void m() {}\n\n    void n() {}\n}\n", "class A {\n    void m() {}\n}\n");
+        throwsEx("left-only: there is nothing on the right", IllegalStateException.class, () -> pair(leftOnly, "A#n()").takeRightBeforeComment("x"));
+
+        String body = "int f() {\n    a();\n    // ADD開始 <X>\n    x();\n    // ADD終了 <X>\n    return 2;\n}\n";
+        MemberDiff inside = diff(cls(left), cls(body));
+        inside.pairs().get(0).takeRightBeforeComment("new のまま");
+        eq("a region inside the member: it stays, the comment goes above the member", cls("// new のまま\n" + body), inside.result());
+        MemberDiff around = diff(cls(left), cls("// MOD開始 <9>\n" + right + "// MOD終了 <9>\n"));
+        around.pairs().get(0).takeRightBeforeComment("new のまま");
+        eq("a region around the member: the comment goes right above the member", cls("// MOD開始 <9>\n// new のまま\n" + right + "// MOD終了 <9>\n"),
+                around.result());
+
+        MemberDiff crlf = diff("class A {\n\tvoid f() {\n\t\told();\n\t}\n}\n", "class A {\r\n\tvoid f() {\r\n\t\tfresh();\r\n\t}\r\n}\r\n");
+        crlf.pairs().get(0).takeRightBeforeComment("a\nb");
+        eq("indent and line ends of the right source", "class A {\r\n\t// a\r\n\t// b\r\n\tvoid f() {\r\n\t\tfresh();\r\n\t}\r\n}\r\n", crlf.result());
+        String text = "class A {\n    String s() {\n        return \"\"\"\n            a\n              b\n            \"\"\";\n    }\n}\n";
+        MemberDiff tb = diff("class A {\n    String s() {\n        return \"\";\n    }\n}\n", text);
+        tb.pairs().get(0).takeRightBeforeComment("c");
+        eq("the right member itself is not changed (a text block)", text.replace("    String s()", "    // c\n    String s()"), tb.result());
+        MemberDiff bad = diff(cls(left), cls(right));
+        throwsEx("the comment is checked", IllegalArgumentException.class, () -> bad.pairs().get(0).takeRightBeforeComment("/* open"));
     }
 
     // ---------------------------------------------------------------- 手動マージの調査
@@ -523,8 +611,8 @@ public final class MergeTests {
                             + "\"Foo.java\",\"Foo#m()\",4,4,4,LEFT,LEFT,1.0000,0.5000,false,",
                     f.csv().split("\n")[0] + "|" + f.csv().split("\n")[2].replaceAll("1\\.0000,0\\.\\d+", "1.0000,0.5000"));
             eq("csv rows", "7", String.valueOf(f.csv().split("\n").length));
-            eq("report", "true", String.valueOf(f.report().contains("== 集計") && f.report().contains("かたまり 4")
-                    && f.report().contains("LEFT 2 / RIGHT 2") && f.report().contains("調べられない 2")));
+            eq("report", "true", String.valueOf(f.report().contains("== 集計") && f.report().contains("差分ブロック 4")
+                    && f.report().contains("LEFT 2 / RIGHT 2") && f.report().contains("調査できない 2")));
             write(root, "left/z/Dup.java", String.format(l, "y", "Dup"));
             eq("same name and same package twice: cannot decide", "true", String.valueOf(
                     FolderReview.of(root.resolve("left"), root.resolve("right"), root.resolve("merged")).files().get(3).problem().contains("left")));
