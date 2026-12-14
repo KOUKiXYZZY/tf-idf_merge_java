@@ -255,7 +255,27 @@ m.removeDeclaration();          // 宣言の範囲ちょうどを消す
 
 ## ビルドと実行
 
-JDK 21 が `C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot` にある前提（場所が違う場合は各 `.ps1` の `$jdk` を直す）。
+JDK 8 以上でビルドできる（ソースは Java 8 の文法と API だけを使っている）。
+JDK は `JAVA_HOME`、なければ `PATH` の `javac` を使う。
+
+### Gradle
+
+```powershell
+./gradlew build
+```
+
+コンパイルして、テスト（`editTests`、`resolveTests`、`:jmerge:mergeTests`）を実行し、`build/libs` と `jmerge/build/libs` に jar を作る。
+依存する jar は `lib` フォルダーのものを使うので、ビルドにネットワークは要らない
+（Gradle 本体 8.14.3 だけは、初回に `gradlew` がダウンロードする）。
+
+| コマンド | 内容 |
+|---|---|
+| `./gradlew build` | コンパイル、テスト、jar |
+| `./gradlew jar` | jar だけ作る |
+| `./gradlew editTests` | 編集 API のテストだけ（`resolveTests`、`:jmerge:mergeTests` も同様） |
+| `./gradlew generateParser` | 文法（`grammar/*.g4`）からパーサを作り直す（Java 11 以上が必要） |
+
+### PowerShell のスクリプト
 
 ```powershell
 ./test.ps1       # ビルドしてテスト（編集 API と型の解決）
@@ -263,14 +283,24 @@ JDK 21 が `C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot` にある前提�
 ./try-files.ps1 C:\path\to\project   # 実ファイルで解析・往復・書き換えを試す（読むだけ）
 ```
 
+### JDK 8 で使うときの注意
+
+- パーサは生成済みのもの（`src/generated/java`）を置いてある。ANTLR 4.13.2 の生成ツールは Java 11 以上が必要なので、
+  文法を変えたときだけ、Java 11 以上で `./gradlew generateParser`（または `./build.ps1 -Generate`）を実行する。
+  生成されたパーサと ANTLR の実行時ライブラリは Java 8 で動く。
+- 型の解決（`db.indexJdk()`、`db.indexJars()`）と `JavacCheck` は javac を使うので、JRE ではなく JDK が要る。
+  JDK 8 では `lib/rt.jar` のクラスを、Java 9 以降ではモジュールのクラスを索引に入れる。
+- Java 9 以降の API（`List.of`、`String.strip`、`Files.readString` など）の代わりは `jedit.Compat` にまとめてある。
+
 `try-files.ps1` はフォルダ、`.java`、`.zip` を受け取り、各ファイルで「解析 → 無変更での往復 → 引数の追加・削除、改名、文の挿入、メソッド削除 → 結果の再解析」を行って件数を報告する。ファイルには書き戻さない。
 
-自分のプログラムから使うときは、クラスパスに `build/classes` と `lib` の jar を入れる（編集 API だけなら `antlr-4.13.2-complete.jar` だけでよい。型の解決には sqlite-jdbc と slf4j も要る）。
+自分のプログラムから使うときは、クラスパスに `build/libs/jedit-1.0.jar`（スクリプトでビルドした場合は `build/classes`）と `lib` の jar を入れる（編集 API だけなら `antlr-4.13.2-complete.jar` だけでよい。型の解決には sqlite-jdbc と slf4j も要る）。
 
 ## 構成
 
 - `grammar/` — grammars-v4 の Java 文法（無変更）
 - `src/main/java/jedit/` — 編集 API（書き換え、ノード、コピー）。`parser/JavaParserBase.java` は文法が要求する基底クラス
+- `src/generated/java/jedit/parser/` — ANTLR が生成したパーサ（生成済み）
 - `src/main/java/jedit/symbols/` — シンボル表（SQLite）。JDK と jar は javac の宣言読み取り API、ソースは ANTLR で読む
 - `src/main/java/jedit/resolve/` — 式の型と呼び出し先の解決
 - `src/test/java/jedit/EditTests.java`、`src/test/java/jedit/resolve/ResolveTests.java` — テスト。`JavacCheck.java` は javac との突き合わせ

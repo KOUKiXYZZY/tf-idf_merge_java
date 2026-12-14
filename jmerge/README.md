@@ -300,7 +300,10 @@ java-diff-utils の本体 jar に入っている差分の方式は Myers 法の 
 ./jmerge/test.ps1
 ```
 
-`jedit` を先にビルドしてから `jmerge` をビルドする。クラスパスは
+Gradle なら、ルートのフォルダーで `./gradlew :jmerge:build`（jar は `jmerge/build/libs/jmerge-1.0.jar`）。
+JDK 8 以上でビルドできる。
+
+スクリプトでは `jedit` を先にビルドしてから `jmerge` をビルドする。クラスパスは
 `jmerge\build\classes;build\classes;lib\*;jmerge\lib\*`。
 
 ## 構成
