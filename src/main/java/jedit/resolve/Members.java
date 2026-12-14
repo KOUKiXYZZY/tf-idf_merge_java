@@ -29,150 +29,26 @@ final class Members {
     enum Fit { YES, NO, MAYBE }
 
     /** 探した結果。complete が false なら、親の型が表になく、見落としがあり得る。 */
-    static final class Lookup<T> {
-        private final T value;
-        private final boolean complete;
-
-        Lookup(T value, boolean complete) {
-            this.value = value;
-            this.complete = complete;
-        }
-
-        public T value() {
-            return value;
-        }
-
-        public boolean complete() {
-            return complete;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Lookup<?>)) {
-                return false;
-            }
-            Lookup<?> other = (Lookup<?>) o;
-            return java.util.Objects.equals(value, other.value)
-                    && complete == other.complete;
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(value, complete);
-        }
-
-        @Override
-        public String toString() {
-            return "Lookup[value=" + value + ", complete=" + complete + "]";
-        }
+    @lombok.Value
+    static class Lookup<T> {
+        T value;
+        boolean complete;
     }
 
     /** オーバーロードの候補 1 つ。メソッド自身の型変数は名前の末尾に # を付けて区別する。 */
-    static final class Candidate {
-        private final MethodInfo info;
-        private final List<JavaType> params;
-        private final List<JavaType> erasedParams;
-        private final JavaType returnType;
-        private final List<String> methodVars;
-
-        Candidate(MethodInfo info, List<JavaType> params, List<JavaType> erasedParams, JavaType returnType,
-                List<String> methodVars) {
-            this.info = info;
-            this.params = params;
-            this.erasedParams = erasedParams;
-            this.returnType = returnType;
-            this.methodVars = methodVars;
-        }
-
-        public MethodInfo info() {
-            return info;
-        }
-
-        public List<JavaType> params() {
-            return params;
-        }
-
-        public List<JavaType> erasedParams() {
-            return erasedParams;
-        }
-
-        public JavaType returnType() {
-            return returnType;
-        }
-
-        public List<String> methodVars() {
-            return methodVars;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Candidate)) {
-                return false;
-            }
-            Candidate other = (Candidate) o;
-            return java.util.Objects.equals(info, other.info)
-                    && java.util.Objects.equals(params, other.params)
-                    && java.util.Objects.equals(erasedParams, other.erasedParams)
-                    && java.util.Objects.equals(returnType, other.returnType)
-                    && java.util.Objects.equals(methodVars, other.methodVars);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(info, params, erasedParams, returnType, methodVars);
-        }
-
-        @Override
-        public String toString() {
-            return "Candidate[info=" + info + ", params=" + params + ", erasedParams=" + erasedParams + ", returnType=" + returnType + ", methodVars=" + methodVars + "]";
-        }
+    @lombok.Value
+    static class Candidate {
+        MethodInfo info;
+        List<JavaType> params;
+        List<JavaType> erasedParams;
+        JavaType returnType;
+        List<String> methodVars;
     }
 
-    private static final class Ancestors {
-        private final List<ClassType> types;
-        private final boolean complete;
-
-        Ancestors(List<ClassType> types, boolean complete) {
-            this.types = types;
-            this.complete = complete;
-        }
-
-        public List<ClassType> types() {
-            return types;
-        }
-
-        public boolean complete() {
-            return complete;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Ancestors)) {
-                return false;
-            }
-            Ancestors other = (Ancestors) o;
-            return java.util.Objects.equals(types, other.types)
-                    && complete == other.complete;
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(types, complete);
-        }
-
-        @Override
-        public String toString() {
-            return "Ancestors[types=" + types + ", complete=" + complete + "]";
-        }
+    @lombok.Value
+    private static class Ancestors {
+        List<ClassType> types;
+        boolean complete;
     }
 
     private static final Map<String, List<String>> WIDENING = Compat.mapOf(

@@ -62,150 +62,25 @@ final class SourceIndexer {
         long id = -1;
     }
 
-    private static final class Method {
-        private final boolean constructor;
-        private final String name;
-        private final List<Parameter> params;
-        private final RawType returnType;
-        private final List<TypeParameter> typeParams;
-        private final Set<String> mods;
-        private final boolean hasBody;
-        private final int line;
-
-        Method(boolean constructor, String name, List<Parameter> params, RawType returnType,
-                List<TypeParameter> typeParams, Set<String> mods, boolean hasBody, int line) {
-            this.constructor = constructor;
-            this.name = name;
-            this.params = params;
-            this.returnType = returnType;
-            this.typeParams = typeParams;
-            this.mods = mods;
-            this.hasBody = hasBody;
-            this.line = line;
-        }
-
-        public boolean constructor() {
-            return constructor;
-        }
-
-        public String name() {
-            return name;
-        }
-
-        public List<Parameter> params() {
-            return params;
-        }
-
-        public RawType returnType() {
-            return returnType;
-        }
-
-        public List<TypeParameter> typeParams() {
-            return typeParams;
-        }
-
-        public Set<String> mods() {
-            return mods;
-        }
-
-        public boolean hasBody() {
-            return hasBody;
-        }
-
-        public int line() {
-            return line;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Method)) {
-                return false;
-            }
-            Method other = (Method) o;
-            return constructor == other.constructor
-                    && java.util.Objects.equals(name, other.name)
-                    && java.util.Objects.equals(params, other.params)
-                    && java.util.Objects.equals(returnType, other.returnType)
-                    && java.util.Objects.equals(typeParams, other.typeParams)
-                    && java.util.Objects.equals(mods, other.mods)
-                    && hasBody == other.hasBody
-                    && line == other.line;
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(constructor, name, params, returnType, typeParams, mods, hasBody, line);
-        }
-
-        @Override
-        public String toString() {
-            return "Method[constructor=" + constructor + ", name=" + name + ", params=" + params + ", returnType=" + returnType + ", typeParams=" + typeParams + ", mods=" + mods + ", hasBody=" + hasBody + ", line=" + line + "]";
-        }
+    @lombok.Value
+    private static class Method {
+        boolean constructor;
+        String name;
+        List<Parameter> params;
+        RawType returnType;
+        List<TypeParameter> typeParams;
+        Set<String> mods;
+        boolean hasBody;
+        int line;
     }
 
-    private static final class Field {
-        private final String kind;
-        private final String name;
-        private final RawType type;
-        private final Set<String> mods;
-        private final int line;
-
-        Field(String kind, String name, RawType type, Set<String> mods, int line) {
-            this.kind = kind;
-            this.name = name;
-            this.type = type;
-            this.mods = mods;
-            this.line = line;
-        }
-
-        public String kind() {
-            return kind;
-        }
-
-        public String name() {
-            return name;
-        }
-
-        public RawType type() {
-            return type;
-        }
-
-        public Set<String> mods() {
-            return mods;
-        }
-
-        public int line() {
-            return line;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Field)) {
-                return false;
-            }
-            Field other = (Field) o;
-            return java.util.Objects.equals(kind, other.kind)
-                    && java.util.Objects.equals(name, other.name)
-                    && java.util.Objects.equals(type, other.type)
-                    && java.util.Objects.equals(mods, other.mods)
-                    && line == other.line;
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(kind, name, type, mods, line);
-        }
-
-        @Override
-        public String toString() {
-            return "Field[kind=" + kind + ", name=" + name + ", type=" + type + ", mods=" + mods + ", line=" + line + "]";
-        }
+    @lombok.Value
+    private static class Field {
+        String kind;
+        String name;
+        RawType type;
+        Set<String> mods;
+        int line;
     }
 
     /** フォルダはその下の .java すべてに広げて読む。 */

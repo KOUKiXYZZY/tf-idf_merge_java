@@ -84,7 +84,7 @@ public final class IndexTool {
         String fqn = hash < 0 ? spec : spec.substring(0, hash);
         TypeInfo type = db.type(fqn);
         if (type == null) {
-            OUT.println(fqn + ": (表にない)");
+            OUT.println(fqn + ": (シンボル表にない)");
             return;
         }
         OUT.println(type.kind() + " " + type.fqn() + (type.typeParams().isEmpty() ? "" : "<" + String.join(", ", type.typeParams()) + ">")

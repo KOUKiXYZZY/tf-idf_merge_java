@@ -39,13 +39,13 @@ import jedit.symbols.TypeNames;
  * ラムダ式の仮引数の型、代入先からの型の推論、ダイヤモンド（<>）の型引数は扱わない。
  */
 public final class TypeResolver {
-    static final String NO_RECEIVER = "受け手の型が不明";
+    static final String NO_RECEIVER = "レシーバー（呼び出される側の式）の型が不明";
     static final String NO_METHOD = "メソッドが見つからない";
     static final String NO_PARENT = "親の型がシンボル表にない";
     static final String NO_TYPE = "型がシンボル表にない";
-    static final String LAMBDA_ARG = "ラムダ式・メソッド参照の実引数があり決められない";
+    static final String LAMBDA_ARG = "ラムダ式・メソッド参照の実引数があり解決できない";
     static final String UNKNOWN_ARG = "実引数の型が不明";
-    static final String AMBIGUOUS = "オーバーロードを決められない";
+    static final String AMBIGUOUS = "オーバーロードを 1 つに絞れない";
     static final String LOCAL_CLASS = "ローカルクラス・無名クラスのメンバー";
     static final String UNSUPPORTED = "対応していない書き方";
 

@@ -17,94 +17,18 @@ public final class SourceShapes {
     }
 
     /** 仮引数 1 つ。 */
-    public static final class Parameter {
-        private final String name;
-        private final RawType type;
-        private final boolean varargs;
-
-        public Parameter(String name, RawType type, boolean varargs) {
-            this.name = name;
-            this.type = type;
-            this.varargs = varargs;
-        }
-
-        public String name() {
-            return name;
-        }
-
-        public RawType type() {
-            return type;
-        }
-
-        public boolean varargs() {
-            return varargs;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Parameter)) {
-                return false;
-            }
-            Parameter other = (Parameter) o;
-            return java.util.Objects.equals(name, other.name)
-                    && java.util.Objects.equals(type, other.type)
-                    && varargs == other.varargs;
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(name, type, varargs);
-        }
-
-        @Override
-        public String toString() {
-            return "Parameter[name=" + name + ", type=" + type + ", varargs=" + varargs + "]";
-        }
+    @lombok.Value
+    public static class Parameter {
+        String name;
+        RawType type;
+        boolean varargs;
     }
 
     /** 型引数の宣言 1 つ。 */
-    public static final class TypeParameter {
-        private final String name;
-        private final List<RawType> bounds;
-
-        public TypeParameter(String name, List<RawType> bounds) {
-            this.name = name;
-            this.bounds = bounds;
-        }
-
-        public String name() {
-            return name;
-        }
-
-        public List<RawType> bounds() {
-            return bounds;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof TypeParameter)) {
-                return false;
-            }
-            TypeParameter other = (TypeParameter) o;
-            return java.util.Objects.equals(name, other.name)
-                    && java.util.Objects.equals(bounds, other.bounds);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(name, bounds);
-        }
-
-        @Override
-        public String toString() {
-            return "TypeParameter[name=" + name + ", bounds=" + bounds + "]";
-        }
+    @lombok.Value
+    public static class TypeParameter {
+        String name;
+        List<RawType> bounds;
     }
 
     /** 仮引数を出現順に返す。レシーバ引数（Foo this）は含めない。 */

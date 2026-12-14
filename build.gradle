@@ -1,73 +1,171 @@
-// jedit（ルート）と jmerge（サブプロジェクト）のビルド。
-//   gradlew build        コンパイルして、テストを実行する
-//   gradlew jar          build/libs に jar を作る
-//   gradlew editTests    jedit の編集のテストだけを実行する（resolveTests、:jmerge:mergeTests も同様）
-//   gradlew generateParser   文法（grammar/*.g4）からパーサを作り直す（Java 11 以上が必要）
-// JDK 8 以上で動く。依存する jar は lib フォルダーのものを使うので、ネットワークは要らない。
+// jedit と jmerge のビルド。JDK 8 以上で動く。
+//
+//   gradlew build     コンパイルして、テストを実行し、build/libs/jedit-1.0.jar を作る
+//   gradlew tasks     使えるコマンドの一覧
+//
+// 依存する jar は lib フォルダーのものを使うので、ビルドにネットワークは要らない。
 
-allprojects {
-    apply plugin: 'java-library'
-
-    group = 'jedit'
-    version = '1.0'
-
-    java {
-        sourceCompatibility = JavaVersion.VERSION_1_8
-        targetCompatibility = JavaVersion.VERSION_1_8
-    }
-
-    tasks.withType(JavaCompile).configureEach {
-        options.encoding = 'UTF-8'
-        options.compilerArgs << '-Xlint:-options'
-    }
-
-    // テストは JUnit ではなく main を持つクラス（失敗があれば終了コード 1）。check から実行する
-    tasks.named('test') {
-        enabled = false
-    }
+plugins {
+    id 'java'
 }
 
+group = 'jedit'
+version = '1.0'
+
+// ------------------------------------------------------------ コンパイルの設定
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_1_8
+    targetCompatibility = JavaVersion.VERSION_1_8
+}
+
+compileJava {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-Xlint:-options')   // 新しい JDK で出る「Java 8 向けは古い」という警告を出さない
+}
+
+compileTestJava {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-Xlint:-options')
+}
+
+// ANTLR が生成したパーサ（src/generated/java）も、ソースとしてコンパイルする
 sourceSets {
     main {
         java {
-            srcDir 'src/generated/java' // ANTLR が生成したパーサ（生成済みのものを置いてある）
+            srcDir 'src/generated/java'
         }
     }
 }
 
-// JDK 8 では、javac の API（com.sun.source）が tools.jar にある。テスト用の JavacCheck が使う
-def toolsJar = files("${System.getProperty('java.home')}/../lib/tools.jar").filter { it.exists() }
+// ------------------------------------------------------------ 依存する jar（すべて lib フォルダーにある）
 
 dependencies {
-    api files('lib/antlr-4.13.2-complete.jar')
-    implementation files('lib/sqlite-jdbc-3.46.1.3.jar', 'lib/slf4j-api-1.7.36.jar')
+    implementation files('lib/antlr-4.9.3-complete.jar')
+    implementation files('lib/java-diff-utils-4.18.jar')
+    implementation files('lib/sqlite-jdbc-3.46.1.3.jar')
+    implementation files('lib/slf4j-api-1.7.36.jar')
     runtimeOnly files('lib/slf4j-nop-1.7.36.jar')
-    testImplementation toolsJar
-}
 
-def mainClassTest = { String taskName, String mainClassName ->
-    tasks.register(taskName, JavaExec) {
-        group = 'verification'
-        description = "${mainClassName} を実行する"
-        classpath = sourceSets.test.runtimeClasspath
-        mainClass = mainClassName
-        workingDir = projectDir
-        jvmArgs '-Dfile.encoding=UTF-8'
+    // Lombok はコンパイルのときだけ使う（できた jar には入らない）
+    compileOnly files('lib/lombok-1.18.34.jar')
+    annotationProcessor files('lib/lombok-1.18.34.jar')
+    testCompileOnly files('lib/lombok-1.18.34.jar')
+    testAnnotationProcessor files('lib/lombok-1.18.34.jar')
+
+    // JDK 8 のときだけ必要（テスト用の JavacCheck が使う javac の API が、JDK 8 では tools.jar にある）
+    if (file("${System.getProperty('java.home')}/../lib/tools.jar").exists()) {
+        testImplementation files("${System.getProperty('java.home')}/../lib/tools.jar")
     }
-    tasks.named('check') { dependsOn taskName }
 }
-mainClassTest('editTests', 'jedit.EditTests')
-mainClassTest('resolveTests', 'jedit.resolve.ResolveTests')
 
-tasks.register('generateParser', JavaExec) {
+// ------------------------------------------------------------ Java を起動するタスクに共通の設定
+
+tasks.withType(JavaExec).configureEach {
+    workingDir = projectDir                    // 相対パスは、このフォルダーから見たものになる
+    jvmArgs '-Xss64m', '-Dfile.encoding=UTF-8'
+}
+
+// ------------------------------------------------------------ テスト
+//
+// テストは JUnit ではなく、main メソッドを持つクラス（失敗があれば終了コード 1 で終わる）。
+// gradlew build（または gradlew check）で 3 つとも実行される。1 つだけなら gradlew editTests など。
+
+test {
+    enabled = false   // JUnit のテストはない
+}
+
+task editTests(type: JavaExec) {
+    group = 'verification'
+    description = '編集 API のテスト'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'jedit.EditTests'
+}
+
+task resolveTests(type: JavaExec) {
+    group = 'verification'
+    description = '型の解決のテスト'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'jedit.resolve.ResolveTests'
+}
+
+task mergeTests(type: JavaExec) {
+    group = 'verification'
+    description = 'マージ（jmerge）のテスト'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'jmerge.MergeTests'
+}
+
+check {
+    dependsOn editTests, resolveTests, mergeTests
+}
+
+// ------------------------------------------------------------ コマンドラインのツール
+//
+// 引数は --args="..." で渡す。パスは / で書く。
+//   例: gradlew index --args="symbols.db --jdk --src C:/path/to/src"
+
+task review(type: JavaExec) {
+    group = 'application'
+    description = '手動マージの結果を調べる: <left> <right> <手動マージのフォルダー> [--encoding=MS932] [--csv=出力先.csv]'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'jmerge.FolderReview'
+}
+
+task index(type: JavaExec) {
+    group = 'application'
+    description = 'シンボル表にデータを登録する: <symbols.db> [--jdk] [--jar <jar かフォルダー>] [--src <フォルダー>] [--show <名前>]'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'jedit.symbols.IndexTool'
+}
+
+task resolve(type: JavaExec) {
+    group = 'application'
+    description = '型と呼び出し先を解決する: <symbols.db> [--calls] [--unresolved] <.java かフォルダー>'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'jedit.resolve.ResolveTool'
+}
+
+task tryFiles(type: JavaExec) {
+    group = 'application'
+    description = '実際のファイルで解析と書き換えを試す（ファイルは変更しない）: <フォルダー、.java、.zip> [--limit=N]'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'jedit.demo.TryFiles'
+}
+
+task demo(type: JavaExec) {
+    group = 'application'
+    description = 'samples/Calc.java を書き換えて表示する'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'jedit.demo.Demo'
+    args 'samples/Calc.java'
+}
+
+task javacCheck(type: JavaExec) {
+    group = 'application'
+    description = '型の解決の結果を javac の結果と比較する（確認用）: <symbols.db> [--cp <クラスパス>] <.java かフォルダー>'
+    classpath = sourceSets.test.runtimeClasspath   // JavacCheck はテスト側のクラス
+    mainClass = 'jedit.resolve.JavacCheck'
+}
+
+// ------------------------------------------------------------ パーサの作り直し
+//
+// 文法（grammar/*.g4）を変えたときだけ実行する。結果は src/generated/java/jedit/parser に入る。
+
+task generateParser(type: JavaExec) {
     group = 'build setup'
-    description = 'grammar/*.g4 からパーサを作り直す（Java 11 以上が必要）'
-    classpath = files('lib/antlr-4.13.2-complete.jar')
+    description = '文法（grammar/*.g4）からパーサを作り直す'
+    classpath = files('lib/antlr-4.9.3-complete.jar')
     mainClass = 'org.antlr.v4.Tool'
     workingDir = file('grammar')
-    args '-package', 'jedit.parser', '-Xexact-output-dir', '-o', file('src/generated/java/jedit/parser').path,
-            'JavaLexer.g4', 'JavaParser.g4'
+    args '-package', 'jedit.parser'
+    args '-Xexact-output-dir'
+    args '-o', file('src/generated/java/jedit/parser').path
+    args 'JavaLexer.g4', 'JavaParser.g4'
     doLast {
-        delete fileTree('src/generated/java/jedit/parser') { include '*.interp', '*.tokens' }
+        // ANTLR が一緒に作る補助ファイルは使わないので消す
+        delete fileTree('src/generated/java/jedit/parser') {
+            include '*.interp', '*.tokens'
+        }
     }
 }

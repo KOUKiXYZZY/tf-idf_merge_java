@@ -13,7 +13,7 @@ import jedit.JavaSource;
 
 /**
  * 手動でマージした結果が、left と right のどちらを選んだかを調べる。
- * left と right で違いのあるメンバーごとに、差分のかたまり 1 つずつを判定する。
+ * left と right で違いのあるメンバーごとに、差分の差分ブロック 1 つずつを判定する。
  * 行がそのまま一致すればその側。一致しなければ TF-IDF の類似度で決める。
  */
 public final class MergeReview {
@@ -91,7 +91,7 @@ public final class MergeReview {
                 p.right.declaration.indentUnit());
         List<AbstractDelta<String>> deltas = Lines.deltas(Lines.diff(left, right, options));
 
-        // left と right で同じ行（かたまりの間の行）と、かたまりごとの「直前の同じ行」の番号
+        // left と right で同じ行（差分ブロックの間の行）と、差分ブロックごとの「直前の同じ行」の番号
         List<String> common = new ArrayList<>();
         List<int[]> commonAt = new ArrayList<>(); // left の位置、right の位置
         int[] before = new int[deltas.size()];
@@ -116,7 +116,7 @@ public final class MergeReview {
         List<HunkChoice> result = new ArrayList<>();
         for (int i = 0; i < deltas.size(); i++) {
             AbstractDelta<String> d = deltas.get(i);
-            // かたまりの前後の同じ行を、マージした結果の中で探す。なければ外側へ広げる
+            // 差分ブロックの前後の同じ行を、マージした結果の中で探す。なければ外側へ広げる
             int j = before[i];
             while (j >= 0 && inMerged[j] < 0) {
                 j--;
@@ -178,7 +178,7 @@ public final class MergeReview {
         return merged.equals(both) || merged.equals(reversed) ? Choice.BOTH : null;
     }
 
-    /** メンバーごと、かたまりごとの判定の一覧。 */
+    /** メンバーごと、差分ブロックごとの判定の一覧。 */
     public String report() {
         StringBuilder sb = new StringBuilder();
         for (MemberReview m : members) {

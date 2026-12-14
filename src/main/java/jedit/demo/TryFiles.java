@@ -110,7 +110,7 @@ public final class TryFiles {
         }
         if (!plain.text().equals(text)) {
             roundTripFailed++;
-            problem("往復で差が出た", name, "");
+            problem("書き戻すと元と違う", name, "");
             return;
         }
         methods += plain.methods().size();
@@ -194,7 +194,7 @@ public final class TryFiles {
         OUT.println("ファイル数          : " + files);
         OUT.println("UTF-8 以外          : " + nonUtf8);
         OUT.println("解析できない        : " + parseFailed);
-        OUT.println("往復で差が出た      : " + roundTripFailed);
+        OUT.println("書き戻すと元と違う  : " + roundTripFailed);
         OUT.println("メソッド宣言の数    : " + methods);
         OUT.println("メソッド呼び出しの数: " + calls);
         if (editFailed.isEmpty()) {

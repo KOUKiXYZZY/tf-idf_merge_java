@@ -39,136 +39,23 @@ public final class FolderReview {
      * @param review  調査結果（調べられなかったときは null）
      * @param problem 調べられなかった理由（調べられたときは null）
      */
-    public static final class FileReview {
-        private final Path merged;
-        private final Path left;
-        private final Path right;
-        private final MergeReview review;
-        private final String problem;
-
-        public FileReview(Path merged, Path left, Path right, MergeReview review, String problem) {
-            this.merged = merged;
-            this.left = left;
-            this.right = right;
-            this.review = review;
-            this.problem = problem;
-        }
-
-        public Path merged() {
-            return merged;
-        }
-
-        public Path left() {
-            return left;
-        }
-
-        public Path right() {
-            return right;
-        }
-
-        public MergeReview review() {
-            return review;
-        }
-
-        public String problem() {
-            return problem;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof FileReview)) {
-                return false;
-            }
-            FileReview other = (FileReview) o;
-            return java.util.Objects.equals(merged, other.merged)
-                    && java.util.Objects.equals(left, other.left)
-                    && java.util.Objects.equals(right, other.right)
-                    && java.util.Objects.equals(review, other.review)
-                    && java.util.Objects.equals(problem, other.problem);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(merged, left, right, review, problem);
-        }
-
-        @Override
-        public String toString() {
-            return "FileReview[merged=" + merged + ", left=" + left + ", right=" + right + ", review=" + review + ", problem=" + problem + "]";
-        }
+    @lombok.Value
+    public static class FileReview {
+        Path merged;
+        Path left;
+        Path right;
+        MergeReview review;
+        String problem;
     }
 
-    private static final class Loaded {
-        private final Path merged;
-        private final Path left;
-        private final Path right;
-        private final JavaSource leftSource;
-        private final JavaSource rightSource;
-        private final JavaSource mergedSource;
-
-        Loaded(Path merged, Path left, Path right, JavaSource leftSource, JavaSource rightSource,
-                JavaSource mergedSource) {
-            this.merged = merged;
-            this.left = left;
-            this.right = right;
-            this.leftSource = leftSource;
-            this.rightSource = rightSource;
-            this.mergedSource = mergedSource;
-        }
-
-        public Path merged() {
-            return merged;
-        }
-
-        public Path left() {
-            return left;
-        }
-
-        public Path right() {
-            return right;
-        }
-
-        public JavaSource leftSource() {
-            return leftSource;
-        }
-
-        public JavaSource rightSource() {
-            return rightSource;
-        }
-
-        public JavaSource mergedSource() {
-            return mergedSource;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Loaded)) {
-                return false;
-            }
-            Loaded other = (Loaded) o;
-            return java.util.Objects.equals(merged, other.merged)
-                    && java.util.Objects.equals(left, other.left)
-                    && java.util.Objects.equals(right, other.right)
-                    && java.util.Objects.equals(leftSource, other.leftSource)
-                    && java.util.Objects.equals(rightSource, other.rightSource)
-                    && java.util.Objects.equals(mergedSource, other.mergedSource);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(merged, left, right, leftSource, rightSource, mergedSource);
-        }
-
-        @Override
-        public String toString() {
-            return "Loaded[merged=" + merged + ", left=" + left + ", right=" + right + ", leftSource=" + leftSource + ", rightSource=" + rightSource + ", mergedSource=" + mergedSource + "]";
-        }
+    @lombok.Value
+    private static class Loaded {
+        Path merged;
+        Path left;
+        Path right;
+        JavaSource leftSource;
+        JavaSource rightSource;
+        JavaSource mergedSource;
     }
 
     private final List<FileReview> files = new ArrayList<>();
@@ -222,7 +109,7 @@ public final class FolderReview {
         return Compat.copyOf(files);
     }
 
-    /** 判定ごとの、かたまりの数。 */
+    /** 判定ごとの、差分ブロックの数。 */
     public Map<Choice, Integer> counts() {
         Map<Choice, Integer> counts = new EnumMap<>(Choice.class);
         for (Choice c : Choice.values()) {
@@ -258,7 +145,7 @@ public final class FolderReview {
             }
             if (f.review() == null) {
                 problems++;
-                sb.append("   調べられない: ").append(f.problem()).append('\n');
+                sb.append("   調査できない: ").append(f.problem()).append('\n');
                 continue;
             }
             String body = f.review().report();
@@ -280,20 +167,20 @@ public final class FolderReview {
         }
         Map<Choice, Integer> c = counts();
         sb.append("== 集計\n");
-        sb.append("ファイル ").append(files.size()).append("（調べられない ").append(problems).append("）、メンバー ")
-                .append(members).append("、かたまり ").append(hunks).append('\n');
+        sb.append("ファイル ").append(files.size()).append("（調査できない ").append(problems).append("）、メンバー ")
+                .append(members).append("、差分ブロック ").append(hunks).append('\n');
         sb.append("LEFT ").append(c.get(Choice.LEFT)).append(" / RIGHT ").append(c.get(Choice.RIGHT))
                 .append(" / BOTH ").append(c.get(Choice.BOTH)).append(" / NEITHER ").append(c.get(Choice.NEITHER))
                 .append(" / UNCLEAR ").append(c.get(Choice.UNCLEAR)).append("、範囲を広げて比較 ").append(widened)
                 .append('\n');
         if (!toLook.isEmpty()) {
-            sb.append("人が見る所（NEITHER、UNCLEAR、範囲を広げて比較）:\n");
+            sb.append("人の確認が必要な箇所（NEITHER、UNCLEAR、範囲を広げて比較）:\n");
             toLook.forEach(line -> sb.append(line).append('\n'));
         }
         return sb.toString();
     }
 
-    /** かたまり 1 つを 1 行にした CSV（見出し行つき）。 */
+    /** 差分ブロック 1 つを 1 行にした CSV（見出し行つき）。 */
     public String csv() {
         StringBuilder sb = new StringBuilder(
                 "file,member,leftLine,rightLine,mergedLine,choice,exact,leftScore,rightScore,widened,problem\n");
@@ -354,7 +241,7 @@ public final class FolderReview {
         List<Path> samePackage = candidates.stream().filter(p -> packageOf(read(p, charset)).equals(pkg)).collect(java.util.stream.Collectors.toList());
         if (samePackage.size() != 1) {
             throw new IllegalStateException(side + " に同じ名前のファイルが " + candidates.size()
-                    + " 個あり、package で 1 つに決まらない");
+                    + " 個あり、package で 1 つに絞れない");
         }
         return samePackage.get(0);
     }

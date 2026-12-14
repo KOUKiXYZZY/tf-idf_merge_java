@@ -27,57 +27,21 @@ public interface JavaType {
     Set<String> PRIMITIVE_NAMES = Compat.setOf("boolean", "byte", "short", "int", "long", "char", "float", "double", "void");
 
     /** プリミティブ型と void。 */
-    static final class Primitive implements JavaType {
-        private final String name;
-
-        public Primitive(String name) {
-            this.name = name;
-        }
-
-        public String name() {
-            return name;
-        }
+    @lombok.Value
+    static class Primitive implements JavaType {
+        String name;
 
         @Override
         public String toString() {
             return name;
         }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Primitive)) {
-                return false;
-            }
-            Primitive other = (Primitive) o;
-            return java.util.Objects.equals(name, other.name);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(name);
-        }
     }
 
     /** クラスやインターフェースの型。args が空なら、型引数のない型か raw 型。 */
-    static final class ClassType implements JavaType {
-        private final String fqn;
-        private final List<JavaType> args;
-
-        public ClassType(String fqn, List<JavaType> args) {
-            this.fqn = fqn;
-            this.args = args;
-        }
-
-        public String fqn() {
-            return fqn;
-        }
-
-        public List<JavaType> args() {
-            return args;
-        }
+    @lombok.Value
+    static class ClassType implements JavaType {
+        String fqn;
+        List<JavaType> args;
 
         @Override
         public String toString() {
@@ -90,134 +54,38 @@ public interface JavaType {
             }
             return fqn + "<" + String.join(", ", parts) + ">";
         }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof ClassType)) {
-                return false;
-            }
-            ClassType other = (ClassType) o;
-            return java.util.Objects.equals(fqn, other.fqn)
-                    && java.util.Objects.equals(args, other.args);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(fqn, args);
-        }
     }
 
-    static final class ArrayType implements JavaType {
-        private final JavaType component;
-
-        public ArrayType(JavaType component) {
-            this.component = component;
-        }
-
-        public JavaType component() {
-            return component;
-        }
+    @lombok.Value
+    static class ArrayType implements JavaType {
+        JavaType component;
 
         @Override
         public String toString() {
             return component + "[]";
         }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof ArrayType)) {
-                return false;
-            }
-            ArrayType other = (ArrayType) o;
-            return java.util.Objects.equals(component, other.component);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(component);
-        }
     }
 
     /** 型変数（T など）。 */
-    static final class TypeVar implements JavaType {
-        private final String name;
-
-        public TypeVar(String name) {
-            this.name = name;
-        }
-
-        public String name() {
-            return name;
-        }
+    @lombok.Value
+    static class TypeVar implements JavaType {
+        String name;
 
         @Override
         public String toString() {
             return name;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof TypeVar)) {
-                return false;
-            }
-            TypeVar other = (TypeVar) o;
-            return java.util.Objects.equals(name, other.name);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(name);
         }
     }
 
     /** ワイルドカード。kind は ""（?）、"extends"、"super"。 */
-    static final class Wildcard implements JavaType {
-        private final String kind;
-        private final JavaType bound;
-
-        public Wildcard(String kind, JavaType bound) {
-            this.kind = kind;
-            this.bound = bound;
-        }
-
-        public String kind() {
-            return kind;
-        }
-
-        public JavaType bound() {
-            return bound;
-        }
+    @lombok.Value
+    static class Wildcard implements JavaType {
+        String kind;
+        JavaType bound;
 
         @Override
         public String toString() {
             return kind.isEmpty() ? "?" : "? " + kind + " " + bound;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Wildcard)) {
-                return false;
-            }
-            Wildcard other = (Wildcard) o;
-            return java.util.Objects.equals(kind, other.kind)
-                    && java.util.Objects.equals(bound, other.bound);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(kind, bound);
         }
     }
 
@@ -263,108 +131,21 @@ public interface JavaType {
     }
 
     /** ラムダ式またはメソッド参照。arity は仮引数の個数（メソッド参照など分からないときは -1）。内部用。 */
-    static final class Lambda implements JavaType {
-        private final int arity;
-
-        public Lambda(int arity) {
-            this.arity = arity;
-        }
-
-        public int arity() {
-            return arity;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Lambda)) {
-                return false;
-            }
-            Lambda other = (Lambda) o;
-            return arity == other.arity;
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(arity);
-        }
-
-        @Override
-        public String toString() {
-            return "Lambda[arity=" + arity + "]";
-        }
+    @lombok.Value
+    static class Lambda implements JavaType {
+        int arity;
     }
 
     /** 式が型そのものを指している（static メンバーへのアクセスの左側）。内部用。 */
-    static final class TypeRef implements JavaType {
-        private final String fqn;
-
-        public TypeRef(String fqn) {
-            this.fqn = fqn;
-        }
-
-        public String fqn() {
-            return fqn;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof TypeRef)) {
-                return false;
-            }
-            TypeRef other = (TypeRef) o;
-            return java.util.Objects.equals(fqn, other.fqn);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(fqn);
-        }
-
-        @Override
-        public String toString() {
-            return "TypeRef[fqn=" + fqn + "]";
-        }
+    @lombok.Value
+    static class TypeRef implements JavaType {
+        String fqn;
     }
 
     /** 式がパッケージ、または解決できない名前を指している。内部用。 */
-    static final class PackageRef implements JavaType {
-        private final String name;
-
-        public PackageRef(String name) {
-            this.name = name;
-        }
-
-        public String name() {
-            return name;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof PackageRef)) {
-                return false;
-            }
-            PackageRef other = (PackageRef) o;
-            return java.util.Objects.equals(name, other.name);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(name);
-        }
-
-        @Override
-        public String toString() {
-            return "PackageRef[name=" + name + "]";
-        }
+    @lombok.Value
+    static class PackageRef implements JavaType {
+        String name;
     }
 
     /** 不明な部分を含まなければ true。 */

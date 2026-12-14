@@ -54,66 +54,13 @@ public final class JavacCheck {
     private static final PrintStream OUT = Compat.utf8(System.out);
 
     /** javac が答えた呼び出し 1 つ。 */
-    private static final class Answer {
-        private final String owner;
-        private final String name;
-        private final List<String> params;
-        private final String returnType;
-        private final String exprType;
-
-        Answer(String owner, String name, List<String> params, String returnType, String exprType) {
-            this.owner = owner;
-            this.name = name;
-            this.params = params;
-            this.returnType = returnType;
-            this.exprType = exprType;
-        }
-
-        public String owner() {
-            return owner;
-        }
-
-        public String name() {
-            return name;
-        }
-
-        public List<String> params() {
-            return params;
-        }
-
-        public String returnType() {
-            return returnType;
-        }
-
-        public String exprType() {
-            return exprType;
-        }
-
-        @Override
-        public boolean equals(Object o) {
-            if (this == o) {
-                return true;
-            }
-            if (!(o instanceof Answer)) {
-                return false;
-            }
-            Answer other = (Answer) o;
-            return java.util.Objects.equals(owner, other.owner)
-                    && java.util.Objects.equals(name, other.name)
-                    && java.util.Objects.equals(params, other.params)
-                    && java.util.Objects.equals(returnType, other.returnType)
-                    && java.util.Objects.equals(exprType, other.exprType);
-        }
-
-        @Override
-        public int hashCode() {
-            return java.util.Objects.hash(owner, name, params, returnType, exprType);
-        }
-
-        @Override
-        public String toString() {
-            return "Answer[owner=" + owner + ", name=" + name + ", params=" + params + ", returnType=" + returnType + ", exprType=" + exprType + "]";
-        }
+    @lombok.Value
+    private static class Answer {
+        String owner;
+        String name;
+        List<String> params;
+        String returnType;
+        String exprType;
     }
 
     public static void main(String[] args) throws IOException {
