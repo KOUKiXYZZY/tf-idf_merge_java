@@ -2,9 +2,9 @@
 # 使い方: ./review.ps1 <left のフォルダー> <right のフォルダー> <手動マージのフォルダー>
 #         [--encoding=MS932] [--csv=出力先.csv] [--low=0.2] [--margin=0.1] [--comments]
 $ErrorActionPreference = 'Stop'
-$jdk = 'C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot\bin'
 $root = $PSScriptRoot
 $jedit = Split-Path $root -Parent
+$jdk = & (Join-Path $jedit 'jdk.ps1')
 if (-not (Test-Path (Join-Path $root 'build\classes\jmerge\FolderReview.class'))) {
     & (Join-Path $root 'build.ps1')
 }

@@ -24,16 +24,26 @@ public final class TypePrinter {
 
     public static String print(TypeMirror type) {
         switch (type.getKind()) {
-            case BOOLEAN, BYTE, SHORT, INT, LONG, CHAR, FLOAT, DOUBLE, VOID, NULL:
+            case BOOLEAN:
+            case BYTE:
+            case SHORT:
+            case INT:
+            case LONG:
+            case CHAR:
+            case FLOAT:
+            case DOUBLE:
+            case VOID:
+            case NULL:
                 return type.getKind().name().toLowerCase();
             case NONE:
                 return null;
             case ARRAY:
                 return print(((ArrayType) type).getComponentType()) + "[]";
-            case DECLARED, ERROR: {
+            case DECLARED:
+            case ERROR: {
                 DeclaredType declared = (DeclaredType) type;
-                String name = declared.asElement() instanceof TypeElement element
-                        ? element.getQualifiedName().toString()
+                String name = declared.asElement() instanceof TypeElement
+                        ? ((TypeElement) declared.asElement()).getQualifiedName().toString()
                         : declared.asElement().getSimpleName().toString();
                 if (declared.getTypeArguments().isEmpty()) {
                     return name;

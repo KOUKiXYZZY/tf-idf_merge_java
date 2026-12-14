@@ -1,5 +1,6 @@
 package jedit.demo;
 
+import jedit.Compat;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.CharacterCodingException;
@@ -28,7 +29,7 @@ import jedit.MethodEdit;
  *       --limit=N で、試すファイル数の上限（既定は無制限）。
  */
 public final class TryFiles {
-    private static final PrintStream OUT = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+    private static final PrintStream OUT = Compat.utf8(System.out);
 
     private int files;
     private int nonUtf8;
@@ -52,7 +53,7 @@ public final class TryFiles {
             }
         }
         for (String input : inputs) {
-            t.run(Path.of(input));
+            t.run(java.nio.file.Paths.get(input));
         }
         t.report((System.nanoTime() - start) / 1_000_000_000.0);
     }
@@ -61,18 +62,18 @@ public final class TryFiles {
         String lower = input.toString().toLowerCase();
         if (lower.endsWith(".zip") || lower.endsWith(".jar")) {
             try (ZipFile zip = new ZipFile(input.toFile())) {
-                var entries = zip.entries();
+                java.util.Enumeration<? extends java.util.zip.ZipEntry> entries = zip.entries();
                 while (entries.hasMoreElements() && files < limit) {
                     ZipEntry e = entries.nextElement();
                     if (!e.isDirectory() && e.getName().endsWith(".java")) {
-                        check(input.getFileName() + "!" + e.getName(), zip.getInputStream(e).readAllBytes());
+                        check(input.getFileName() + "!" + e.getName(), Compat.readAllBytes(zip.getInputStream(e)));
                     }
                 }
             }
         } else if (Files.isDirectory(input)) {
             List<Path> list;
             try (Stream<Path> walk = Files.walk(input)) {
-                list = walk.filter(p -> p.toString().endsWith(".java") && Files.isRegularFile(p)).toList();
+                list = walk.filter(p -> p.toString().endsWith(".java") && Files.isRegularFile(p)).collect(java.util.stream.Collectors.toList());
             }
             for (Path p : list) {
                 if (files >= limit) {

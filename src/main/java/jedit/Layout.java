@@ -60,14 +60,14 @@ final class Layout {
             min = Math.min(min, width);
         }
         if (min != Integer.MAX_VALUE) {
-            return " ".repeat(min);
+            return Compat.repeat(" ", min);
         }
         return tabSeen ? "\t" : "    ";
     }
 
     /** 複数行の断片の 2 行目以降に、インデントを足す。 */
     String reindent(String code, String indent) {
-        String[] lines = code.strip().split("\\R", -1);
+        String[] lines = Compat.strip(code).split("\\R", -1);
         return String.join(newline + indent, lines);
     }
 }

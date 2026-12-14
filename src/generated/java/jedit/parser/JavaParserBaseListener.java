@@ -1,4 +1,4 @@
-// Generated from C:/Users/kouki/Desktop/tf-idf_merge_java/grammar/JavaParser.g4 by ANTLR 4.13.2
+// Generated from JavaParser.g4 by ANTLR 4.13.2
 package jedit.parser;
 
 import org.antlr.v4.runtime.ParserRuleContext;

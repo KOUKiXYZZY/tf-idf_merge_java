@@ -62,7 +62,8 @@ public final class Node {
         List<Node> result = new ArrayList<>();
         if (context.children != null) {
             for (ParseTree child : context.children) {
-                if (child instanceof ParserRuleContext p) {
+                if (child instanceof ParserRuleContext) {
+                    ParserRuleContext p = (ParserRuleContext) child;
                     result.add(source.node(p));
                 }
             }
@@ -137,7 +138,8 @@ public final class Node {
             return;
         }
         for (ParseTree child : parent.children) {
-            if (child instanceof ParserRuleContext p) {
+            if (child instanceof ParserRuleContext) {
+                ParserRuleContext p = (ParserRuleContext) child;
                 if (kind.isInstance(p)) {
                     Node node = source.node(p);
                     if (condition.test(node)) {
@@ -218,13 +220,13 @@ public final class Node {
                 || (following.getType() == JavaLexer.WS && following.getText().indexOf('\n') >= 0);
 
         for (String code : before) {
-            rw.insertBefore(start, startsLine ? fit(code, indent) + nl + indent : code.strip() + " ");
+            rw.insertBefore(start, startsLine ? fit(code, indent) + nl + indent : Compat.strip(code) + " ");
         }
         if (removed && context instanceof JavaParser.StatementContext
-                && context.getParent() instanceof JavaParser.StatementContext outer) {
-            if (outer.ELSE() != null && outer.statement(1) == context) {
+                && context.getParent() instanceof JavaParser.StatementContext) {
+            if (((JavaParser.StatementContext) context.getParent()).ELSE() != null && ((JavaParser.StatementContext) context.getParent()).statement(1) == context) {
                 // else の後ろの文: 直前の文の終わりの次から消す（else とその前の空白も）
-                int previous = outer.ELSE().getSymbol().getTokenIndex() - 1;
+                int previous = ((JavaParser.StatementContext) context.getParent()).ELSE().getSymbol().getTokenIndex() - 1;
                 while (source.tokens.get(previous).getChannel() != Token.DEFAULT_CHANNEL) {
                     previous--;
                 }
@@ -268,7 +270,7 @@ public final class Node {
                 }
             }
             for (String code : after) {
-                rw.insertBefore(stop + 1, " " + code.strip());
+                rw.insertBefore(stop + 1, " " + Compat.strip(code));
             }
         }
     }
@@ -278,7 +280,7 @@ public final class Node {
      * 最後の行がすでにそのインデント以上に字下げされているなら（text() で取った記述を加工して戻すとき）、足さない。
      */
     private String fit(String code, String indent) {
-        String[] lines = code.strip().split("\\R", -1);
+        String[] lines = Compat.strip(code).split("\\R", -1);
         // 最後の行で見分ける: 途中の行は、行頭に置かれたコメントなどで当てにならない
         boolean absolute = !indent.isEmpty() && lines.length > 1
                 && width(lines[lines.length - 1]) >= width(indent);

@@ -1,5 +1,6 @@
 package jmerge;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -65,7 +66,7 @@ final class Regions {
                 result.unmatched.add(marker);
             } else {
                 result.regions.add(new Region(marker.kind(), marker.id(), begin.line(), marker.line(),
-                        List.copyOf(lines.subList(begin.line() - firstLine, i + 1))));
+                        Compat.copyOf(lines.subList(begin.line() - firstLine, i + 1))));
             }
         }
         result.unmatched.addAll(open);
@@ -75,7 +76,7 @@ final class Regions {
     }
 
     static Regions parse(String text) {
-        return parse(List.of(text.split("\\R", -1)), 1);
+        return parse(Compat.listOf(text.split("\\R", -1)), 1);
     }
 
     /** ほかの領域の中に入っているものを除く。入力は開始行の順。 */

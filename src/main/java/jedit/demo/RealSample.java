@@ -1,5 +1,6 @@
 package jedit.demo;
 
+import jedit.Compat;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -13,7 +14,7 @@ import jedit.JavaSource;
  */
 public final class RealSample {
     public static void main(String[] args) throws IOException {
-        JavaSource src = JavaSource.parse(Path.of(args[0]));
+        JavaSource src = JavaSource.parse(java.nio.file.Paths.get(args[0]));
 
         // 1. メソッドの改名と、呼び出し側の追従
         src.methods("getValue").forEach(m -> m.rename("currentValue"));
@@ -33,6 +34,6 @@ public final class RealSample {
         // 4. インターフェースのメソッド: 先頭に仮引数を追加
         src.methods("greet").forEach(m -> m.addParameter(0, "String title"));
 
-        Files.writeString(Path.of(args[1]), src.text(), StandardCharsets.UTF_8);
+        Compat.writeString(java.nio.file.Paths.get(args[1]), src.text(), StandardCharsets.UTF_8);
     }
 }

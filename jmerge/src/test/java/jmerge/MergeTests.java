@@ -1,5 +1,6 @@
 package jmerge;
 
+import jedit.Compat;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -10,118 +11,112 @@ public final class MergeTests {
     private static int passed;
     private static int failed;
 
-    static final String LEFT = """
-            package p;
-
-            class Foo {
-                int total;
-                int onlyLeft = 1;
-
-                /** left doc */
-                int calc(int a) {
-                    validate(a);
-                    int r = a * 2;
-                    return r;
-                }
-
-                void same() {
-                    run();
-                }
-
-                void commentOnly() {
-                    // left comment
-                    run();
-                }
-
-                void leftOnly() {
-                    left();
-                }
-
-                void plain(int x) {
-                    left(x);
-                }
-            }
-            """;
-    static final String RIGHT = """
-            package p;
-
-            class Foo {
-                int total;
-
-                void plain(int x) {
-                    right(x);
-                }
-
-                void commentOnly() {
-                    // right comment
-                    run();
-                }
-
-                /** right doc */
-                int calc(int a) {
-                    check(a);
-                    // ADD開始 <K-12>
-                    audit(a);
-                    // ADD終了 <K-12>
-                    int r = a * 2;
-                    return r;
-                }
-
-                void same() {
-                    run();
-                }
-
-                // ADD開始 <K-07>
-                void rightOnly() {
-                    right();
-                }
-                // ADD終了 <K-07>
-
-                void rightOnly2() {
-                }
-            }
-            """;
-    static final String MERGED = """
-            package p;
-
-            class Foo {
-                int total;
-                int onlyLeft = 1;
-
-                void plain(int x) {
-                    left(x);
-                }
-
-                void commentOnly() {
-                    // left comment
-                    run();
-                }
-
-                /** left doc */
-                int calc(int a) {
-                    validate(a);
-                    // ADD開始 <K-12>
-                    audit(a);
-                    // ADD終了 <K-12>
-                    int r = a * 2;
-                    return r;
-                }
-
-                void same() {
-                    run();
-                }
-
-                // ADD開始 <K-07>
-                void rightOnly() {
-                    right();
-                }
-                // ADD終了 <K-07>
-
-                void leftOnly() {
-                    left();
-                }
-            }
-            """;
+    static final String LEFT = "package p;\n"
+            + "\n"
+            + "class Foo {\n"
+            + "    int total;\n"
+            + "    int onlyLeft = 1;\n"
+            + "\n"
+            + "    /** left doc */\n"
+            + "    int calc(int a) {\n"
+            + "        validate(a);\n"
+            + "        int r = a * 2;\n"
+            + "        return r;\n"
+            + "    }\n"
+            + "\n"
+            + "    void same() {\n"
+            + "        run();\n"
+            + "    }\n"
+            + "\n"
+            + "    void commentOnly() {\n"
+            + "        // left comment\n"
+            + "        run();\n"
+            + "    }\n"
+            + "\n"
+            + "    void leftOnly() {\n"
+            + "        left();\n"
+            + "    }\n"
+            + "\n"
+            + "    void plain(int x) {\n"
+            + "        left(x);\n"
+            + "    }\n"
+            + "}\n";
+    static final String RIGHT = "package p;\n"
+            + "\n"
+            + "class Foo {\n"
+            + "    int total;\n"
+            + "\n"
+            + "    void plain(int x) {\n"
+            + "        right(x);\n"
+            + "    }\n"
+            + "\n"
+            + "    void commentOnly() {\n"
+            + "        // right comment\n"
+            + "        run();\n"
+            + "    }\n"
+            + "\n"
+            + "    /** right doc */\n"
+            + "    int calc(int a) {\n"
+            + "        check(a);\n"
+            + "        // ADD開始 <K-12>\n"
+            + "        audit(a);\n"
+            + "        // ADD終了 <K-12>\n"
+            + "        int r = a * 2;\n"
+            + "        return r;\n"
+            + "    }\n"
+            + "\n"
+            + "    void same() {\n"
+            + "        run();\n"
+            + "    }\n"
+            + "\n"
+            + "    // ADD開始 <K-07>\n"
+            + "    void rightOnly() {\n"
+            + "        right();\n"
+            + "    }\n"
+            + "    // ADD終了 <K-07>\n"
+            + "\n"
+            + "    void rightOnly2() {\n"
+            + "    }\n"
+            + "}\n";
+    static final String MERGED = "package p;\n"
+            + "\n"
+            + "class Foo {\n"
+            + "    int total;\n"
+            + "    int onlyLeft = 1;\n"
+            + "\n"
+            + "    void plain(int x) {\n"
+            + "        left(x);\n"
+            + "    }\n"
+            + "\n"
+            + "    void commentOnly() {\n"
+            + "        // left comment\n"
+            + "        run();\n"
+            + "    }\n"
+            + "\n"
+            + "    /** left doc */\n"
+            + "    int calc(int a) {\n"
+            + "        validate(a);\n"
+            + "        // ADD開始 <K-12>\n"
+            + "        audit(a);\n"
+            + "        // ADD終了 <K-12>\n"
+            + "        int r = a * 2;\n"
+            + "        return r;\n"
+            + "    }\n"
+            + "\n"
+            + "    void same() {\n"
+            + "        run();\n"
+            + "    }\n"
+            + "\n"
+            + "    // ADD開始 <K-07>\n"
+            + "    void rightOnly() {\n"
+            + "        right();\n"
+            + "    }\n"
+            + "    // ADD終了 <K-07>\n"
+            + "\n"
+            + "    void leftOnly() {\n"
+            + "        left();\n"
+            + "    }\n"
+            + "}\n";
 
     public static void main(String[] args) {
         pairing();
@@ -144,11 +139,11 @@ public final class MergeTests {
     }
 
     private static MemberPair pair(MemberDiff d, String key) {
-        return d.pairs().stream().filter(p -> p.key().equals(key)).findFirst().orElseThrow();
+        return d.pairs().stream().filter(p -> p.key().equals(key)).findFirst().get();
     }
 
     private static String cls(String body) {
-        return "class A {\n" + body.indent(4) + "}\n";
+        return "class A {\n" + Compat.indent(body, 4) + "}\n";
     }
 
     // ---------------------------------------------------------------- 組にする
@@ -220,20 +215,18 @@ public final class MergeTests {
         eq("region around a member belongs to it", "K-07", pair(d, "Foo#rightOnly()").regions().get(0).id());
         eq("no regions", "0", String.valueOf(pair(d, "Foo#plain(int)").regions().size() + d.leftRegions().size()));
 
-        MemberDiff m = diff("class A {\n}\n", cls("""
-                //ADD開始<1>
-                int a;
-                //  MOD開始   <A-b_1.2>
-                int b;
-                // DEL開始 <z>
-                // MOD終了 <A-b_1.2>
-                //ADD終了  <1>
-                // DEL終了 <other>
-                // ADD開始 <1>
-                int c;
-                // ADD終了 <1>
-                int notMarker; // ADD開始 1
-                """));
+        MemberDiff m = diff("class A {\n}\n", cls("//ADD開始<1>\n"
+                + "int a;\n"
+                + "//  MOD開始   <A-b_1.2>\n"
+                + "int b;\n"
+                + "// DEL開始 <z>\n"
+                + "// MOD終了 <A-b_1.2>\n"
+                + "//ADD終了  <1>\n"
+                + "// DEL終了 <other>\n"
+                + "// ADD開始 <1>\n"
+                + "int c;\n"
+                + "// ADD終了 <1>\n"
+                + "int notMarker; // ADD開始 1\n"));
         eq("spacing, ids, nesting, same id twice",
                 "ADD <1> 2-8, MOD <A-b_1.2> 4-7, ADD <1> 10-12",
                 m.regions().stream().map(r -> r.kind() + " <" + r.id() + "> " + r.startLine() + "-" + r.endLine()).collect(Collectors.joining(", ")));
@@ -322,14 +315,14 @@ public final class MergeTests {
 
     private static void regionRules() {
         String region = "// ADD開始 <X>\nx();\n// ADD終了 <X>\n";
-        String right = "int f() {\n    a1();\n" + region.indent(4) + "    b1();\n    return 0;\n}\n";
+        String right = "int f() {\n    a1();\n" + Compat.indent(region, 4) + "    b1();\n    return 0;\n}\n";
         String left = "int f() {\n    a2();\n    b2();\n    return 0;\n}\n";
         eq("both neighbours changed: conflict, nothing happens", "CONFLICT\n" + cls(right), merged(left, right, null));
-        eq("rule: after the left lines", "MERGED\n" + cls("int f() {\n    a2();\n    b2();\n" + region.indent(4) + "    return 0;\n}\n"),
+        eq("rule: after the left lines", "MERGED\n" + cls("int f() {\n    a2();\n    b2();\n" + Compat.indent(region, 4) + "    return 0;\n}\n"),
                 merged(left, right, place -> Placement.AFTER_LEFT_LINES));
-        eq("rule: before the left lines", "MERGED\n" + cls("int f() {\n" + region.indent(4) + "    a2();\n    b2();\n    return 0;\n}\n"),
+        eq("rule: before the left lines", "MERGED\n" + cls("int f() {\n" + Compat.indent(region, 4) + "    a2();\n    b2();\n    return 0;\n}\n"),
                 merged(left, right, place -> Placement.BEFORE_LEFT_LINES));
-        eq("rule: replace the left lines", "MERGED\n" + cls("int f() {\n" + region.indent(4) + "    return 0;\n}\n"),
+        eq("rule: replace the left lines", "MERGED\n" + cls("int f() {\n" + Compat.indent(region, 4) + "    return 0;\n}\n"),
                 merged(left, right, place -> Placement.REPLACE_LEFT_LINES));
         eq("rule: drop the region", "MERGED\n" + cls(left), merged(left, right, place -> Placement.DROP_REGION));
         StringBuilder seen = new StringBuilder();
@@ -340,11 +333,11 @@ public final class MergeTests {
         });
         eq("what the rule sees", "ADD X false false [    a2();,     b2();]", seen.toString());
 
-        eq("line before is the same", "MERGED\n" + cls("int f() {\n    a1();\n" + region.indent(4) + "    b2();\n    return 1;\n}\n"),
+        eq("line before is the same", "MERGED\n" + cls("int f() {\n    a1();\n" + Compat.indent(region, 4) + "    b2();\n    return 1;\n}\n"),
                 merged("int f() {\n    a1();\n    b2();\n    return 1;\n}\n", right, null));
-        eq("line after is the same", "MERGED\n" + cls("int f() {\n    a2();\n    a3();\n" + region.indent(4) + "    b1();\n    return 0;\n}\n"),
+        eq("line after is the same", "MERGED\n" + cls("int f() {\n    a2();\n    a3();\n" + Compat.indent(region, 4) + "    b1();\n    return 0;\n}\n"),
                 merged("int f() {\n    a2();\n    a3();\n    b1();\n    return 0;\n}\n", right, null));
-        eq("neighbours changed but the left has no lines there", "MERGED\n" + cls("int f() {\n" + region.indent(4) + "    return 0;\n}\n"),
+        eq("neighbours changed but the left has no lines there", "MERGED\n" + cls("int f() {\n" + Compat.indent(region, 4) + "    return 0;\n}\n"),
                 merged("int f() {\n    return 0;\n}\n", right, null));
         eq("region at the very start and end of the body", "MERGED\n"
                         + cls("void f() {\n    // ADD開始 <1>\n    first();\n    // ADD終了 <1>\n    newMid();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n"),
@@ -386,8 +379,8 @@ public final class MergeTests {
     private static void leftRegionsWin() {
         String leftX = "// ADD開始 <X>\nleftVersion();\n// ADD終了 <X>\n";
         String rightX = "// ADD開始 <X>\nx();\n// ADD終了 <X>\n";
-        String left = "int f() {\n    a1();\n" + leftX.indent(4) + "    b2();\n    return 0;\n}\n";
-        String right = "int f() {\n    a1();\n" + rightX.indent(4) + "    b1();\n    return 0;\n}\n";
+        String left = "int f() {\n    a1();\n" + Compat.indent(leftX, 4) + "    b2();\n    return 0;\n}\n";
+        String right = "int f() {\n    a1();\n" + Compat.indent(rightX, 4) + "    b1();\n    return 0;\n}\n";
         eq("the same region on both sides: the left one wins", "MERGED\n" + cls(left), merged(left, right, null));
         eq("the right region that lost is named", "true", String.valueOf(notesOf(left, right).startsWith("ADD <X>: left の領域を採った")
                 && notesOf(left, right).contains("x();")));
@@ -396,34 +389,34 @@ public final class MergeTests {
         eq("the rule is not asked about a region that lost", "MERGED\n" + cls(left),
                 merged(left, right, place -> Placement.CONFLICT));
         eq("the same number but another kind is another region", "MERGED\n"
-                        + cls("int f() {\n    a1();\n" + rightX.indent(4) + "    // MOD開始 <X>\n    l();\n    // MOD終了 <X>\n    b2();\n    return 0;\n}\n"),
+                        + cls("int f() {\n    a1();\n" + Compat.indent(rightX, 4) + "    // MOD開始 <X>\n    l();\n    // MOD終了 <X>\n    b2();\n    return 0;\n}\n"),
                 merged("int f() {\n    a1();\n    // MOD開始 <X>\n    l();\n    // MOD終了 <X>\n    b2();\n    return 0;\n}\n", right,
                         place -> Placement.AFTER_LEFT_LINES));
 
         String leftL = "// ADD開始 <L>\nl();\n// ADD終了 <L>\n";
         eq("different regions at different places: both stay", "MERGED\n"
-                        + cls("int f() {\n" + leftL.indent(4) + "    a1();\n" + rightX.indent(4) + "    b2();\n    return 0;\n}\n"),
-                merged("int f() {\n" + leftL.indent(4) + "    a1();\n    b2();\n    return 0;\n}\n",
-                        "int f() {\n    a1();\n" + rightX.indent(4) + "    b1();\n    return 0;\n}\n", null));
-        String clashLeft = "int f() {\n    a1();\n" + leftL.indent(4) + "    b1();\n    return 2;\n}\n";
+                        + cls("int f() {\n" + Compat.indent(leftL, 4) + "    a1();\n" + Compat.indent(rightX, 4) + "    b2();\n    return 0;\n}\n"),
+                merged("int f() {\n" + Compat.indent(leftL, 4) + "    a1();\n    b2();\n    return 0;\n}\n",
+                        "int f() {\n    a1();\n" + Compat.indent(rightX, 4) + "    b1();\n    return 0;\n}\n", null));
+        String clashLeft = "int f() {\n    a1();\n" + Compat.indent(leftL, 4) + "    b1();\n    return 2;\n}\n";
         eq("different regions at the same place: the left one wins", "MERGED\n" + cls(clashLeft), merged(clashLeft, right, null));
         eq("a clash is not left to the rule", "MERGED\n" + cls(clashLeft), merged(clashLeft, right, place -> Placement.REPLACE_LEFT_LINES));
         eq("the clash is named", "true", String.valueOf(notesOf(clashLeft, right).startsWith("ADD <X>: left の ADD <L> とぶつかるので採らなかった")
                 && notesOf(clashLeft, right).contains("x();")));
-        String partLeft = "int f() {\n    a1();\n    extra();\n" + leftL.indent(4) + "    b1();\n    return 2;\n}\n";
+        String partLeft = "int f() {\n    a1();\n    extra();\n" + Compat.indent(leftL, 4) + "    b1();\n    return 2;\n}\n";
         eq("left lines that only partly are a region: still a clash", "MERGED\n" + cls(partLeft), merged(partLeft, right, null));
         String mod = "void g() {\n    start();\n    // MOD開始 <M-1>\n    newWay();\n    // MOD終了 <M-1>\n    end();\n}\n";
-        String modLeft = "void g() {\n    start();\n" + leftL.indent(4) + "    end();\n}\n";
+        String modLeft = "void g() {\n    start();\n" + Compat.indent(leftL, 4) + "    end();\n}\n";
         eq("a MOD region never replaces a left region", "MERGED\n" + cls(modLeft), merged(modLeft, mod, null));
         eq("two right regions: one loses, one stays", "MERGED\n"
-                        + cls("void f() {\n" + leftX.indent(4) + "    mid2();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n"),
-                merged("void f() {\n" + leftX.indent(4) + "    mid2();\n}\n",
-                        "void f() {\n" + rightX.indent(4) + "    mid();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n", null));
-        eq("nested on the right, the outer one on the left: the left one wins", "MERGED\n" + cls("int f() {\n    a1();\n" + leftX.indent(4) + "    b2();\n}\n"),
-                merged("int f() {\n    a1();\n" + leftX.indent(4) + "    b2();\n}\n",
+                        + cls("void f() {\n" + Compat.indent(leftX, 4) + "    mid2();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n"),
+                merged("void f() {\n" + Compat.indent(leftX, 4) + "    mid2();\n}\n",
+                        "void f() {\n" + Compat.indent(rightX, 4) + "    mid();\n    // DEL開始 <2>\n    // last();\n    // DEL終了 <2>\n}\n", null));
+        eq("nested on the right, the outer one on the left: the left one wins", "MERGED\n" + cls("int f() {\n    a1();\n" + Compat.indent(leftX, 4) + "    b2();\n}\n"),
+                merged("int f() {\n    a1();\n" + Compat.indent(leftX, 4) + "    b2();\n}\n",
                         "int f() {\n    a1();\n    // ADD開始 <X>\n    // MOD開始 <Y>\n    y();\n    // MOD終了 <Y>\n    // ADD終了 <X>\n    b1();\n}\n", null));
 
-        String inside = "void f() {\n" + leftL.indent(4) + "    left();\n}\n";
+        String inside = "void f() {\n" + Compat.indent(leftL, 4) + "    left();\n}\n";
         String wholeRight = "// MOD開始 <9>\nvoid f() {\n    right();\n}\n// MOD終了 <9>\n";
         eq("member inside a right region, left has a region: the left is taken", "TAKEN\n" + cls("// MOD開始 <9>\n" + inside + "// MOD終了 <9>\n"),
                 merged(inside, wholeRight, null));
@@ -431,7 +424,7 @@ public final class MergeTests {
         eq("the left region may also be around the member", "TAKEN\n" + cls("// MOD開始 <9>\nvoid f() {\n    left();\n}\n// MOD終了 <9>\n"),
                 merged("// ADD開始 <L>\nvoid f() {\n    left();\n}\n// ADD終了 <L>\n", wholeRight, null));
         eq("a right region that leaves the member cannot be cut: protected", "PROTECTED",
-                merged(inside, "void f() {\n    // ADD開始 <9>\n    right();\n}\nvoid g() {\n    // ADD終了 <9>\n}\n", null).lines().findFirst().orElse(""));
+                merged(inside, "void f() {\n    // ADD開始 <9>\n    right();\n}\nvoid g() {\n    // ADD終了 <9>\n}\n", null).split("\n")[0]);
         MemberDiff into = diff("class A {\n    class In {\n        void f() {\n            // ADD開始 <L>\n            l();\n            // ADD終了 <L>\n        }\n    }\n}\n",
                 "// ADD開始 <c>\nclass A {\n    class In {\n    }\n}\n// ADD終了 <c>\n");
         eq("adding a member with a region into a class inside a right region", "TAKEN", into.pairs().get(0).takeLeft().toString());
@@ -498,17 +491,17 @@ public final class MergeTests {
             String l = "package %s;\nclass %s {\n    void m() {\n        alpha(1);\n        keep();\n        beta(leftValue);\n    }\n}\n";
             String r = "package %s;\nclass %s {\n    void m() {\n        alpha(2);\n        keep();\n        beta(rightValue);\n    }\n}\n";
             String m = "package %s;\nclass %s {\n    void m() {\n        alpha(1);\n        keep();\n        beta(rightValue);\n    }\n}\n";
-            write(root, "left/a/Foo.java", l.formatted("a", "Foo"));
-            write(root, "right/deep/a/Foo.java", r.formatted("a", "Foo"));
-            write(root, "merged/Foo.java", m.formatted("a", "Foo"));
-            write(root, "left/x/Dup.java", l.formatted("x", "Dup").replace("alpha(1)", "other(9)"));
-            write(root, "left/y/Dup.java", l.formatted("y", "Dup"));
-            write(root, "right/y/Dup.java", r.formatted("y", "Dup"));
-            write(root, "merged/sub/Dup.java", m.formatted("y", "Dup"));
-            write(root, "left/Lonely.java", l.formatted("a", "Lonely"));
-            write(root, "merged/Lonely.java", m.formatted("a", "Lonely"));
-            write(root, "left/Broken.java", l.formatted("a", "Broken"));
-            write(root, "right/Broken.java", r.formatted("a", "Broken"));
+            write(root, "left/a/Foo.java", String.format(l, "a", "Foo"));
+            write(root, "right/deep/a/Foo.java", String.format(r, "a", "Foo"));
+            write(root, "merged/Foo.java", String.format(m, "a", "Foo"));
+            write(root, "left/x/Dup.java", String.format(l, "x", "Dup").replace("alpha(1)", "other(9)"));
+            write(root, "left/y/Dup.java", String.format(l, "y", "Dup"));
+            write(root, "right/y/Dup.java", String.format(r, "y", "Dup"));
+            write(root, "merged/sub/Dup.java", String.format(m, "y", "Dup"));
+            write(root, "left/Lonely.java", String.format(l, "a", "Lonely"));
+            write(root, "merged/Lonely.java", String.format(m, "a", "Lonely"));
+            write(root, "left/Broken.java", String.format(l, "a", "Broken"));
+            write(root, "right/Broken.java", String.format(r, "a", "Broken"));
             write(root, "merged/Broken.java", "class {");
             FolderReview f = FolderReview.of(root.resolve("left"), root.resolve("right"), root.resolve("merged"));
             eq("files in path order", "Broken.java Foo.java Lonely.java Dup.java",
@@ -532,15 +525,15 @@ public final class MergeTests {
             eq("csv rows", "7", String.valueOf(f.csv().split("\n").length));
             eq("report", "true", String.valueOf(f.report().contains("== 集計") && f.report().contains("かたまり 4")
                     && f.report().contains("LEFT 2 / RIGHT 2") && f.report().contains("調べられない 2")));
-            write(root, "left/z/Dup.java", l.formatted("y", "Dup"));
+            write(root, "left/z/Dup.java", String.format(l, "y", "Dup"));
             eq("same name and same package twice: cannot decide", "true", String.valueOf(
                     FolderReview.of(root.resolve("left"), root.resolve("right"), root.resolve("merged")).files().get(3).problem().contains("left")));
             write(root, "sjis/left/S.java", "x");
-            java.nio.file.Files.write(root.resolve("sjis/left/S.java"), l.formatted("a", "S").replace("keep();", "keep(); // 日本語").getBytes("MS932"));
+            java.nio.file.Files.write(root.resolve("sjis/left/S.java"), String.format(l, "a", "S").replace("keep();", "keep(); // 日本語").getBytes("MS932"));
             java.nio.file.Files.createDirectories(root.resolve("sjis/right"));
-            java.nio.file.Files.write(root.resolve("sjis/right/S.java"), r.formatted("a", "S").replace("keep();", "keep(); // 日本語").getBytes("MS932"));
+            java.nio.file.Files.write(root.resolve("sjis/right/S.java"), String.format(r, "a", "S").replace("keep();", "keep(); // 日本語").getBytes("MS932"));
             java.nio.file.Files.createDirectories(root.resolve("sjis/merged"));
-            java.nio.file.Files.write(root.resolve("sjis/merged/S.java"), m.formatted("a", "S").replace("keep();", "keep(); // 日本語").getBytes("MS932"));
+            java.nio.file.Files.write(root.resolve("sjis/merged/S.java"), String.format(m, "a", "S").replace("keep();", "keep(); // 日本語").getBytes("MS932"));
             eq("wrong encoding is reported", "true", String.valueOf(FolderReview.of(root.resolve("sjis/left"), root.resolve("sjis/right"),
                     root.resolve("sjis/merged")).files().get(0).problem().contains("--encoding")));
             eq("encoding can be given", "LEFT RIGHT", FolderReview.of(root.resolve("sjis/left"), root.resolve("sjis/right"),
@@ -557,7 +550,7 @@ public final class MergeTests {
     private static void write(java.nio.file.Path root, String name, String text) throws java.io.IOException {
         java.nio.file.Path p = root.resolve(name);
         java.nio.file.Files.createDirectories(p.getParent());
-        java.nio.file.Files.writeString(p, text);
+        Compat.writeString(p, text);
     }
 
     // ---------------------------------------------------------------- 道具

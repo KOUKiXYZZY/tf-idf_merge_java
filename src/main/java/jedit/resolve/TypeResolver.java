@@ -1,5 +1,6 @@
 package jedit.resolve;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -74,7 +75,7 @@ public final class TypeResolver {
         boolean isClass;
         String fqn;                          // シンボル表にあるクラスなら完全修飾名。ローカル・無名クラスは null
         ClassType thisType;
-        List<ClassType> supers = List.of();  // ローカル・無名クラスの親
+        List<ClassType> supers = Compat.listOf();  // ローカル・無名クラスの親
         boolean incomplete;                  // ローカル・無名クラスで、親が分からない
         final Set<String> localMethods = new HashSet<>();
         final Set<String> localFields = new HashSet<>();
@@ -190,8 +191,8 @@ public final class TypeResolver {
             }
             Set<String> vars = typeVarBounds.keySet();
             JavaType type = JavaType.parse(raw.resolve(names, enclosing(), vars), vars);
-            if (raw.isDiamond() && type instanceof ClassType c) {
-                return new ClassType(c.fqn(), unknownArgs(c.fqn()));
+            if (raw.isDiamond() && type instanceof ClassType) {
+                return new ClassType(((ClassType) type).fqn(), unknownArgs(((ClassType) type).fqn()));
             }
             return type;
         }
@@ -212,7 +213,7 @@ public final class TypeResolver {
             return list;
         }
 
-        static JavaType withDims(JavaType type, int dims) {
+        JavaType withDims(JavaType type, int dims) {
             for (int i = 0; i < dims; i++) {
                 type = new ArrayType(type);
             }
@@ -231,56 +232,76 @@ public final class TypeResolver {
             if (n instanceof TerminalNode) {
                 return;
             }
-            if (n instanceof JavaParser.ExpressionContext e) {
+            if (n instanceof JavaParser.ExpressionContext) {
+                JavaParser.ExpressionContext e = (JavaParser.ExpressionContext) n;
                 typeOf(e);
-            } else if (n instanceof JavaParser.ClassDeclarationContext c) {
+            } else if (n instanceof JavaParser.ClassDeclarationContext) {
+                JavaParser.ClassDeclarationContext c = (JavaParser.ClassDeclarationContext) n;
                 typeDecl(c, c.identifier().getText(), c.typeParameters());
-            } else if (n instanceof JavaParser.InterfaceDeclarationContext c) {
+            } else if (n instanceof JavaParser.InterfaceDeclarationContext) {
+                JavaParser.InterfaceDeclarationContext c = (JavaParser.InterfaceDeclarationContext) n;
                 typeDecl(c, c.identifier().getText(), c.typeParameters());
-            } else if (n instanceof JavaParser.EnumDeclarationContext c) {
+            } else if (n instanceof JavaParser.EnumDeclarationContext) {
+                JavaParser.EnumDeclarationContext c = (JavaParser.EnumDeclarationContext) n;
                 typeDecl(c, c.identifier().getText(), null);
-            } else if (n instanceof JavaParser.RecordDeclarationContext c) {
+            } else if (n instanceof JavaParser.RecordDeclarationContext) {
+                JavaParser.RecordDeclarationContext c = (JavaParser.RecordDeclarationContext) n;
                 typeDecl(c, c.identifier().getText(), c.typeParameters());
-            } else if (n instanceof JavaParser.AnnotationTypeDeclarationContext c) {
+            } else if (n instanceof JavaParser.AnnotationTypeDeclarationContext) {
+                JavaParser.AnnotationTypeDeclarationContext c = (JavaParser.AnnotationTypeDeclarationContext) n;
                 typeDecl(c, c.identifier().getText(), null);
-            } else if (n instanceof JavaParser.GenericMethodDeclarationContext g) {
+            } else if (n instanceof JavaParser.GenericMethodDeclarationContext) {
+                JavaParser.GenericMethodDeclarationContext g = (JavaParser.GenericMethodDeclarationContext) n;
                 withTypeParams(g.typeParameters(), g);
-            } else if (n instanceof JavaParser.GenericConstructorDeclarationContext g) {
+            } else if (n instanceof JavaParser.GenericConstructorDeclarationContext) {
+                JavaParser.GenericConstructorDeclarationContext g = (JavaParser.GenericConstructorDeclarationContext) n;
                 withTypeParams(g.typeParameters(), g);
-            } else if (n instanceof JavaParser.GenericInterfaceMethodDeclarationContext g) {
+            } else if (n instanceof JavaParser.GenericInterfaceMethodDeclarationContext) {
+                JavaParser.GenericInterfaceMethodDeclarationContext g = (JavaParser.GenericInterfaceMethodDeclarationContext) n;
                 withTypeParams(g.typeParameters(), g);
-            } else if (n instanceof JavaParser.MethodDeclarationContext m) {
+            } else if (n instanceof JavaParser.MethodDeclarationContext) {
+                JavaParser.MethodDeclarationContext m = (JavaParser.MethodDeclarationContext) n;
                 method(m, m.identifier().getText(), m.formalParameters(),
                         RawType.of(m.typeTypeOrVoid()).withExtraDims(RawType.countBrackets(m)));
-            } else if (n instanceof JavaParser.InterfaceCommonBodyDeclarationContext m) {
+            } else if (n instanceof JavaParser.InterfaceCommonBodyDeclarationContext) {
+                JavaParser.InterfaceCommonBodyDeclarationContext m = (JavaParser.InterfaceCommonBodyDeclarationContext) n;
                 method(m, m.identifier().getText(), m.formalParameters(),
                         RawType.of(m.typeTypeOrVoid()).withExtraDims(RawType.countBrackets(m)));
-            } else if (n instanceof JavaParser.ConstructorDeclarationContext m) {
+            } else if (n instanceof JavaParser.ConstructorDeclarationContext) {
+                JavaParser.ConstructorDeclarationContext m = (JavaParser.ConstructorDeclarationContext) n;
                 method(m, m.identifier().getText(), m.formalParameters(), null);
             } else if (n instanceof JavaParser.BlockContext || n instanceof JavaParser.SwitchLabeledRuleContext
                     || n instanceof JavaParser.CompactConstructorDeclarationContext) {
                 push(new Frame());
                 walkChildren(n);
                 pop();
-            } else if (n instanceof JavaParser.StatementContext s) {
+            } else if (n instanceof JavaParser.StatementContext) {
+                JavaParser.StatementContext s = (JavaParser.StatementContext) n;
                 statement(s);
-            } else if (n instanceof JavaParser.LocalVariableDeclarationContext d) {
+            } else if (n instanceof JavaParser.LocalVariableDeclarationContext) {
+                JavaParser.LocalVariableDeclarationContext d = (JavaParser.LocalVariableDeclarationContext) n;
                 localVariable(d);
-            } else if (n instanceof JavaParser.EnhancedForControlContext c) {
+            } else if (n instanceof JavaParser.EnhancedForControlContext) {
+                JavaParser.EnhancedForControlContext c = (JavaParser.EnhancedForControlContext) n;
                 enhancedFor(c);
-            } else if (n instanceof JavaParser.CatchClauseContext c) {
+            } else if (n instanceof JavaParser.CatchClauseContext) {
+                JavaParser.CatchClauseContext c = (JavaParser.CatchClauseContext) n;
                 catchClause(c);
-            } else if (n instanceof JavaParser.ResourceContext r) {
+            } else if (n instanceof JavaParser.ResourceContext) {
+                JavaParser.ResourceContext r = (JavaParser.ResourceContext) n;
                 resource(r);
-            } else if (n instanceof JavaParser.SwitchLabelContext l) {
+            } else if (n instanceof JavaParser.SwitchLabelContext) {
+                JavaParser.SwitchLabelContext l = (JavaParser.SwitchLabelContext) n;
                 if (l.typeType() != null && l.varName != null) {
                     top().patternVars.put(l.varName.getText(), resolveType(RawType.of(l.typeType())));
                 } else {
                     walkChildren(l);
                 }
-            } else if (n instanceof JavaParser.PatternContext p) {
+            } else if (n instanceof JavaParser.PatternContext) {
+                JavaParser.PatternContext p = (JavaParser.PatternContext) n;
                 pattern(p);
-            } else if (n instanceof JavaParser.EnumConstantContext c) {
+            } else if (n instanceof JavaParser.EnumConstantContext) {
+                JavaParser.EnumConstantContext c = (JavaParser.EnumConstantContext) n;
                 enumConstant(c);
             } else {
                 walkChildren(n);
@@ -328,24 +349,29 @@ public final class TypeResolver {
         List<ClassType> localSupers(ParserRuleContext decl) {
             List<RawType> raws = new ArrayList<>();
             List<ClassType> supers = new ArrayList<>();
-            if (decl instanceof JavaParser.ClassDeclarationContext c) {
+            if (decl instanceof JavaParser.ClassDeclarationContext) {
+                JavaParser.ClassDeclarationContext c = (JavaParser.ClassDeclarationContext) decl;
                 if (c.EXTENDS() != null) {
                     raws.add(RawType.of(c.typeType()));
                 } else {
                     supers.add(JavaType.OBJECT);
                 }
                 addTypes(raws, SourceShapes.typeListAfter(c, JavaParser.IMPLEMENTS));
-            } else if (decl instanceof JavaParser.InterfaceDeclarationContext c) {
+            } else if (decl instanceof JavaParser.InterfaceDeclarationContext) {
+                JavaParser.InterfaceDeclarationContext c = (JavaParser.InterfaceDeclarationContext) decl;
                 addTypes(raws, SourceShapes.typeListAfter(c, JavaParser.EXTENDS));
-            } else if (decl instanceof JavaParser.EnumDeclarationContext c) {
-                supers.add(new ClassType("java.lang.Enum", List.of(JavaType.UNKNOWN)));
+            } else if (decl instanceof JavaParser.EnumDeclarationContext) {
+                JavaParser.EnumDeclarationContext c = (JavaParser.EnumDeclarationContext) decl;
+                supers.add(new ClassType("java.lang.Enum", Compat.listOf(JavaType.UNKNOWN)));
                 addTypes(raws, SourceShapes.typeListAfter(c, JavaParser.IMPLEMENTS));
-            } else if (decl instanceof JavaParser.RecordDeclarationContext c) {
-                supers.add(new ClassType("java.lang.Record", List.of()));
+            } else if (decl instanceof JavaParser.RecordDeclarationContext) {
+                JavaParser.RecordDeclarationContext c = (JavaParser.RecordDeclarationContext) decl;
+                supers.add(new ClassType("java.lang.Record", Compat.listOf()));
                 addTypes(raws, SourceShapes.typeListAfter(c, JavaParser.IMPLEMENTS));
             }
             for (RawType raw : raws) {
-                if (resolveType(raw) instanceof ClassType c) {
+                if (resolveType(raw) instanceof ClassType) {
+                    ClassType c = (ClassType) resolveType(raw);
                     supers.add(c);
                 } else {
                     top().incomplete = true;
@@ -364,22 +390,28 @@ public final class TypeResolver {
 
         /** ローカルクラス・無名クラスが自分で宣言しているメンバーの名前を集める。 */
         void collectLocalMembers(ParseTree node, Frame f, boolean root) {
-            if (node instanceof JavaParser.MethodDeclarationContext m) {
+            if (node instanceof JavaParser.MethodDeclarationContext) {
+                JavaParser.MethodDeclarationContext m = (JavaParser.MethodDeclarationContext) node;
                 f.localMethods.add(m.identifier().getText());
-            } else if (node instanceof JavaParser.InterfaceCommonBodyDeclarationContext m) {
+            } else if (node instanceof JavaParser.InterfaceCommonBodyDeclarationContext) {
+                JavaParser.InterfaceCommonBodyDeclarationContext m = (JavaParser.InterfaceCommonBodyDeclarationContext) node;
                 f.localMethods.add(m.identifier().getText());
-            } else if (node instanceof JavaParser.FieldDeclarationContext d) {
+            } else if (node instanceof JavaParser.FieldDeclarationContext) {
+                JavaParser.FieldDeclarationContext d = (JavaParser.FieldDeclarationContext) node;
                 for (JavaParser.VariableDeclaratorContext v : d.variableDeclarators().variableDeclarator()) {
                     f.localFields.add(v.variableDeclaratorId().identifier().getText());
                 }
-            } else if (node instanceof JavaParser.ConstDeclarationContext d) {
+            } else if (node instanceof JavaParser.ConstDeclarationContext) {
+                JavaParser.ConstDeclarationContext d = (JavaParser.ConstDeclarationContext) node;
                 for (JavaParser.ConstantDeclaratorContext v : d.constantDeclarator()) {
                     f.localFields.add(v.identifier().getText());
                 }
-            } else if (node instanceof JavaParser.RecordComponentContext c) {
+            } else if (node instanceof JavaParser.RecordComponentContext) {
+                JavaParser.RecordComponentContext c = (JavaParser.RecordComponentContext) node;
                 f.localFields.add(c.identifier().getText());
                 f.localMethods.add(c.identifier().getText());
-            } else if (node instanceof JavaParser.EnumConstantContext c) {
+            } else if (node instanceof JavaParser.EnumConstantContext) {
+                JavaParser.EnumConstantContext c = (JavaParser.EnumConstantContext) node;
                 f.localFields.add(c.identifier().getText());
             } else if (node instanceof JavaParser.BlockContext || node instanceof JavaParser.ExpressionContext
                     || node instanceof TerminalNode) {
@@ -423,13 +455,17 @@ public final class TypeResolver {
             ParserRuleContext p = ctx.getParent();
             for (int depth = 0; depth < 4 && p != null; depth++, p = p.getParent()) {
                 List<? extends ParserRuleContext> mods = null;
-                if (p instanceof JavaParser.ClassBodyDeclarationContext c) {
+                if (p instanceof JavaParser.ClassBodyDeclarationContext) {
+                    JavaParser.ClassBodyDeclarationContext c = (JavaParser.ClassBodyDeclarationContext) p;
                     mods = c.modifier();
-                } else if (p instanceof JavaParser.InterfaceBodyDeclarationContext c) {
+                } else if (p instanceof JavaParser.InterfaceBodyDeclarationContext) {
+                    JavaParser.InterfaceBodyDeclarationContext c = (JavaParser.InterfaceBodyDeclarationContext) p;
                     mods = c.modifier();
-                } else if (p instanceof JavaParser.InterfaceMethodDeclarationContext c) {
+                } else if (p instanceof JavaParser.InterfaceMethodDeclarationContext) {
+                    JavaParser.InterfaceMethodDeclarationContext c = (JavaParser.InterfaceMethodDeclarationContext) p;
                     mods = c.interfaceMethodModifier();
-                } else if (p instanceof JavaParser.GenericInterfaceMethodDeclarationContext c) {
+                } else if (p instanceof JavaParser.GenericInterfaceMethodDeclarationContext) {
+                    JavaParser.GenericInterfaceMethodDeclarationContext c = (JavaParser.GenericInterfaceMethodDeclarationContext) p;
                     mods = c.interfaceMethodModifier();
                 }
                 if (mods != null && SourceShapes.modifiers(mods).contains("static")) {
@@ -502,7 +538,8 @@ public final class TypeResolver {
 
         JavaType elementType(JavaType iterable) {
             JavaType type = receiverForm(iterable);
-            if (type instanceof ArrayType a) {
+            if (type instanceof ArrayType) {
+                ArrayType a = (ArrayType) type;
                 return a.component();
             }
             ClassType seen = members.asSuper(type, "java.lang.Iterable");
@@ -526,21 +563,21 @@ public final class TypeResolver {
         /** すべての型に共通するスーパークラス（マルチキャッチの変数の型として使う）。 */
         JavaType commonSuperclass(List<JavaType> types) {
             JavaType candidate = types.get(0);
-            for (int guard = 0; guard < 50 && candidate instanceof ClassType c; guard++) {
+            for (int guard = 0; guard < 50 && candidate instanceof ClassType; guard++) {
                 boolean all = true;
                 for (JavaType t : types) {
-                    if (members.subtype(t, c) != Members.Fit.YES) {
+                    if (members.subtype(t, (ClassType) candidate) != Members.Fit.YES) {
                         all = false;
                         break;
                     }
                 }
                 if (all) {
-                    return c;
+                    return (ClassType) candidate;
                 }
-                if (c.equals(JavaType.OBJECT)) {
+                if (((ClassType) candidate).equals(JavaType.OBJECT)) {
                     break;
                 }
-                candidate = members.superclass(c);
+                candidate = members.superclass((ClassType) candidate);
             }
             return JavaType.UNKNOWN;
         }
@@ -585,8 +622,9 @@ public final class TypeResolver {
         void anonymousBody(JavaParser.ClassBodyContext body, JavaType superType) {
             Frame f = new Frame();
             f.isClass = true;
-            if (superType instanceof ClassType c) {
-                f.supers = List.of(c);
+            if (superType instanceof ClassType) {
+                ClassType c = (ClassType) superType;
+                f.supers = Compat.listOf(c);
             } else {
                 f.incomplete = true;
             }
@@ -652,15 +690,15 @@ public final class TypeResolver {
             }
             boolean unsure = lookupIncomplete;
             if (!unsure) {
-                for (String type : file.staticSingleImports().getOrDefault(name, List.of())) {
-                    Lookup<JavaType> lookup = members.field(new ClassType(type, List.of()), name, true);
+                for (String type : file.staticSingleImports().getOrDefault(name, Compat.listOf())) {
+                    Lookup<JavaType> lookup = members.field(new ClassType(type, Compat.listOf()), name, true);
                     if (lookup.value() != null) {
                         return lookup.value();
                     }
                     unsure |= !lookup.complete();
                 }
                 for (String type : file.staticOnDemandImports()) {
-                    Lookup<JavaType> lookup = members.field(new ClassType(type, List.of()), name, true);
+                    Lookup<JavaType> lookup = members.field(new ClassType(type, Compat.listOf()), name, true);
                     if (lookup.value() != null) {
                         return lookup.value();
                     }
@@ -683,20 +721,22 @@ public final class TypeResolver {
         /** 受け手として使える形にする: 型変数は境界に、ワイルドカードは上限に直す。 */
         JavaType receiverForm(JavaType type) {
             JavaType t = type.upperBound();
-            for (int guard = 0; guard < 5 && t instanceof TypeVar v; guard++) {
-                t = typeVarBounds.getOrDefault(v.name(), JavaType.OBJECT).upperBound();
+            for (int guard = 0; guard < 5 && t instanceof TypeVar; guard++) {
+                t = typeVarBounds.getOrDefault(((TypeVar) t).name(), JavaType.OBJECT).upperBound();
             }
             return t instanceof TypeVar ? JavaType.OBJECT : t;
         }
 
         /** qualifier.name が指すもの。 */
         JavaType member(JavaType qualifier, String name) {
-            if (qualifier instanceof PackageRef p) {
+            if (qualifier instanceof PackageRef) {
+                PackageRef p = (PackageRef) qualifier;
                 String full = p.name() + "." + name;
                 return db.type(full) != null ? new TypeRef(full) : new PackageRef(full);
             }
-            if (qualifier instanceof TypeRef t) {
-                Lookup<JavaType> lookup = members.field(new ClassType(t.fqn(), List.of()), name, true);
+            if (qualifier instanceof TypeRef) {
+                TypeRef t = (TypeRef) qualifier;
+                Lookup<JavaType> lookup = members.field(new ClassType(t.fqn(), Compat.listOf()), name, true);
                 if (lookup.value() != null) {
                     return lookup.value();
                 }
@@ -707,7 +747,8 @@ public final class TypeResolver {
             if (type instanceof ArrayType) {
                 return name.equals("length") ? JavaType.INT : JavaType.UNKNOWN;
             }
-            if (type instanceof ClassType c) {
+            if (type instanceof ClassType) {
+                ClassType c = (ClassType) type;
                 JavaType field = members.field(c, name, false).value();
                 return field != null ? field : JavaType.UNKNOWN;
             }
@@ -738,13 +779,16 @@ public final class TypeResolver {
         }
 
         JavaType compute(JavaParser.ExpressionContext e) {
-            if (e instanceof JavaParser.PrimaryExpressionContext p) {
+            if (e instanceof JavaParser.PrimaryExpressionContext) {
+                JavaParser.PrimaryExpressionContext p = (JavaParser.PrimaryExpressionContext) e;
                 return primary(p.primary());
             }
-            if (e instanceof JavaParser.MemberReferenceExpressionContext m) {
+            if (e instanceof JavaParser.MemberReferenceExpressionContext) {
+                JavaParser.MemberReferenceExpressionContext m = (JavaParser.MemberReferenceExpressionContext) e;
                 return memberReference(m);
             }
-            if (e instanceof JavaParser.MethodCallExpressionContext m) {
+            if (e instanceof JavaParser.MethodCallExpressionContext) {
+                JavaParser.MethodCallExpressionContext m = (JavaParser.MethodCallExpressionContext) e;
                 JavaParser.MethodCallContext call = m.methodCall();
                 Frame owner = nearestClass();
                 if (call.THIS() != null) {
@@ -754,21 +798,25 @@ public final class TypeResolver {
                 if (call.SUPER() != null) {
                     return constructorCall(call, superType(owner), call.arguments());
                 }
-                return call(call, null, call.identifier().getText(), call.arguments(), List.of());
+                return call(call, null, call.identifier().getText(), call.arguments(), Compat.listOf());
             }
-            if (e instanceof JavaParser.SquareBracketExpressionContext s) {
+            if (e instanceof JavaParser.SquareBracketExpressionContext) {
+                JavaParser.SquareBracketExpressionContext s = (JavaParser.SquareBracketExpressionContext) e;
                 JavaType array = typeOf(s.expression(0));
                 typeOf(s.expression(1));
-                return array instanceof ArrayType a ? a.component() : JavaType.UNKNOWN;
+                return array instanceof ArrayType ? ((ArrayType) array).component() : JavaType.UNKNOWN;
             }
-            if (e instanceof JavaParser.ObjectCreationExpressionContext o) {
+            if (e instanceof JavaParser.ObjectCreationExpressionContext) {
+                JavaParser.ObjectCreationExpressionContext o = (JavaParser.ObjectCreationExpressionContext) e;
                 return creation(o.creator());
             }
-            if (e instanceof JavaParser.CastExpressionContext c) {
+            if (e instanceof JavaParser.CastExpressionContext) {
+                JavaParser.CastExpressionContext c = (JavaParser.CastExpressionContext) e;
                 typeOf(c.expression());
                 return resolveType(RawType.of(c.typeType(0)));
             }
-            if (e instanceof JavaParser.InstanceOfOperatorExpressionContext i) {
+            if (e instanceof JavaParser.InstanceOfOperatorExpressionContext) {
+                JavaParser.InstanceOfOperatorExpressionContext i = (JavaParser.InstanceOfOperatorExpressionContext) e;
                 typeOf(i.expression());
                 if (i.pattern() != null) {
                     walk(i.pattern());
@@ -779,10 +827,12 @@ public final class TypeResolver {
                 }
                 return JavaType.BOOLEAN;
             }
-            if (e instanceof JavaParser.PostIncrementDecrementOperatorExpressionContext p) {
+            if (e instanceof JavaParser.PostIncrementDecrementOperatorExpressionContext) {
+                JavaParser.PostIncrementDecrementOperatorExpressionContext p = (JavaParser.PostIncrementDecrementOperatorExpressionContext) e;
                 return typeOf(p.expression());
             }
-            if (e instanceof JavaParser.UnaryOperatorExpressionContext u) {
+            if (e instanceof JavaParser.UnaryOperatorExpressionContext) {
+                JavaParser.UnaryOperatorExpressionContext u = (JavaParser.UnaryOperatorExpressionContext) e;
                 JavaType operand = typeOf(u.expression());
                 String op = u.prefix.getText();
                 if (op.equals("!")) {
@@ -790,16 +840,19 @@ public final class TypeResolver {
                 }
                 return op.equals("++") || op.equals("--") ? operand : unaryPromote(operand);
             }
-            if (e instanceof JavaParser.BinaryOperatorExpressionContext b) {
+            if (e instanceof JavaParser.BinaryOperatorExpressionContext) {
+                JavaParser.BinaryOperatorExpressionContext b = (JavaParser.BinaryOperatorExpressionContext) e;
                 JavaType left = typeOf(b.expression(0));
                 JavaType right = typeOf(b.expression(1));
                 return binary(b.bop == null ? "<<" : b.bop.getText(), left, right);
             }
-            if (e instanceof JavaParser.TernaryExpressionContext t) {
+            if (e instanceof JavaParser.TernaryExpressionContext) {
+                JavaParser.TernaryExpressionContext t = (JavaParser.TernaryExpressionContext) e;
                 typeOf(t.expression(0));
                 return ternary(typeOf(t.expression(1)), typeOf(t.expression(2)));
             }
-            if (e instanceof JavaParser.ExpressionLambdaContext l) {
+            if (e instanceof JavaParser.ExpressionLambdaContext) {
+                JavaParser.ExpressionLambdaContext l = (JavaParser.ExpressionLambdaContext) e;
                 return lambda(l.lambdaExpression());
             }
             if (e instanceof JavaParser.MethodReferenceExpressionContext) {
@@ -836,7 +889,7 @@ public final class TypeResolver {
                 return nameType(p.identifier().getText());
             }
             JavaType type = resolveType(RawType.of(p.typeTypeOrVoid()));
-            return new ClassType("java.lang.Class", List.of(Members.box(type)));
+            return new ClassType("java.lang.Class", Compat.listOf(Members.box(type)));
         }
 
         JavaType literal(JavaParser.LiteralContext l) {
@@ -864,13 +917,14 @@ public final class TypeResolver {
                 if (call.identifier() == null) {
                     return unresolved(call, argTypes(call.arguments()), UNSUPPORTED, qualifier);
                 }
-                return call(call, qualifier, call.identifier().getText(), call.arguments(), List.of());
+                return call(call, qualifier, call.identifier().getText(), call.arguments(), Compat.listOf());
             }
             if (m.identifier() != null) {
                 return member(qualifier, m.identifier().getText());
             }
             if (m.THIS() != null) {
-                if (qualifier instanceof TypeRef t) {
+                if (qualifier instanceof TypeRef) {
+                    TypeRef t = (TypeRef) qualifier;
                     for (Frame f : frames) {
                         if (f.isClass && t.fqn().equals(f.fqn)) {
                             return f.thisType;
@@ -882,12 +936,13 @@ public final class TypeResolver {
             if (m.innerCreator() != null) {
                 JavaParser.InnerCreatorContext inner = m.innerCreator();
                 JavaType type = JavaType.UNKNOWN;
-                if (receiverForm(qualifier) instanceof ClassType outer) {
+                if (receiverForm(qualifier) instanceof ClassType) {
+                    ClassType outer = (ClassType) receiverForm(qualifier);
                     String fqn = members.memberType(outer.fqn(), inner.identifier().getText());
                     if (fqn != null) {
                         JavaParser.NonWildcardTypeArgumentsOrDiamondContext a =
                                 inner.nonWildcardTypeArgumentsOrDiamond();
-                        type = new ClassType(fqn, a == null ? List.of()
+                        type = new ClassType(fqn, a == null ? Compat.listOf()
                                 : a.nonWildcardTypeArguments() == null ? unknownArgs(fqn)
                                 : typeList(a.nonWildcardTypeArguments().typeList()));
                     }
@@ -907,9 +962,10 @@ public final class TypeResolver {
 
         /** X.super の型: X が囲んでいるクラスならそのスーパークラス、そうでなければ親インターフェース X。 */
         JavaType qualifiedSuper(JavaType qualifier) {
-            if (!(qualifier instanceof TypeRef t)) {
+            if (!(qualifier instanceof TypeRef)) {
                 return JavaType.UNKNOWN;
             }
+            TypeRef t = (TypeRef) qualifier;
             for (Frame f : frames) {
                 if (f.isClass && t.fqn().equals(f.fqn)) {
                     return superType(f);
@@ -922,7 +978,7 @@ public final class TypeResolver {
                     return seen;
                 }
             }
-            return new ClassType(t.fqn(), List.of());
+            return new ClassType(t.fqn(), Compat.listOf());
         }
 
         JavaType superSuffix(JavaParser.SuperSuffixContext s, JavaType receiver) {
@@ -983,7 +1039,7 @@ public final class TypeResolver {
 
         /** 数値として扱うときのプリミティブ型（ラッパー型は外す）。数値でなければ null。 */
         String numeric(JavaType type) {
-            Primitive p = type instanceof Primitive q ? q : Members.unbox(type);
+            Primitive p = type instanceof Primitive ? ((Primitive) type) : Members.unbox(type);
             return p == null || p.name().equals("boolean") || p.name().equals("void") ? null : p.name();
         }
 
@@ -1001,7 +1057,7 @@ public final class TypeResolver {
             if (a == null || b == null) {
                 return JavaType.UNKNOWN;
             }
-            for (String wide : List.of("double", "float", "long")) {
+            for (String wide : Compat.listOf("double", "float", "long")) {
                 if (a.equals(wide) || b.equals(wide)) {
                     return new Primitive(wide);
                 }
@@ -1011,21 +1067,33 @@ public final class TypeResolver {
 
         boolean isBoolean(JavaType type) {
             return type.equals(JavaType.BOOLEAN)
-                    || (type instanceof ClassType c && c.fqn().equals("java.lang.Boolean"));
+                    || (type instanceof ClassType && ((ClassType) type).fqn().equals("java.lang.Boolean"));
         }
 
         JavaType binary(String op, JavaType left, JavaType right) {
             switch (op) {
-                case "==", "!=", "<", ">", "<=", ">=", "&&", "||":
+                case "==":
+                case "!=":
+                case "<":
+                case ">":
+                case "<=":
+                case ">=":
+                case "&&":
+                case "||":
                     return JavaType.BOOLEAN;
                 case "+":
                     return left.equals(JavaType.STRING) || right.equals(JavaType.STRING)
                             ? JavaType.STRING : promote(left, right);
-                case "-", "*", "/", "%":
+                case "-":
+                case "*":
+                case "/":
+                case "%":
                     return promote(left, right);
                 case "<<":
                     return unaryPromote(left);
-                case "&", "|", "^":
+                case "&":
+                case "|":
+                case "^":
                     return isBoolean(left) && isBoolean(right) ? JavaType.BOOLEAN : promote(left, right);
                 default: // 代入と複合代入: 左辺の型
                     return left instanceof TypeRef || left instanceof PackageRef ? JavaType.UNKNOWN : left;
@@ -1052,9 +1120,9 @@ public final class TypeResolver {
                 if (b.equals(Members.unbox(a))) {
                     return b;
                 }
-                Set<String> wide = Set.of("int", "long", "float", "double");
-                return a instanceof Primitive pa && b instanceof Primitive pb
-                        && wide.contains(pa.name()) && wide.contains(pb.name()) ? promote(a, b) : JavaType.UNKNOWN;
+                Set<String> wide = Compat.setOf("int", "long", "float", "double");
+                return a instanceof Primitive && b instanceof Primitive
+                        && wide.contains(((Primitive) a).name()) && wide.contains(((Primitive) b).name()) ? promote(a, b) : JavaType.UNKNOWN;
             }
             Map<String, JavaType> bounds = typeVarBounds;
             if (members.subtype(a.erasure(bounds), b.erasure(bounds)) == Members.Fit.YES) {
@@ -1102,15 +1170,17 @@ public final class TypeResolver {
             if (receiver == null) {
                 return unqualifiedCall(ctx, name, args, explicit);
             }
-            if (receiver instanceof TypeRef t) {
-                ClassType type = new ClassType(t.fqn(), List.of());
+            if (receiver instanceof TypeRef) {
+                TypeRef t = (TypeRef) receiver;
+                ClassType type = new ClassType(t.fqn(), Compat.listOf());
                 return finish(ctx, members.methods(type, name, true), args, explicit, type);
             }
             JavaType type = receiverForm(receiver);
             if (type instanceof ArrayType) {
                 return finish(ctx, members.methods(JavaType.OBJECT, name, false), args, explicit, type);
             }
-            if (type instanceof ClassType c) {
+            if (type instanceof ClassType) {
+                ClassType c = (ClassType) type;
                 return finish(ctx, members.methods(c, name, false), args, explicit, c);
             }
             return unresolved(ctx, args, NO_RECEIVER, receiver);
@@ -1139,14 +1209,14 @@ public final class TypeResolver {
                 }
             }
             List<ClassType> imported = new ArrayList<>();
-            for (String type : file.staticSingleImports().getOrDefault(name, List.of())) {
-                imported.add(new ClassType(type, List.of()));
+            for (String type : file.staticSingleImports().getOrDefault(name, Compat.listOf())) {
+                imported.add(new ClassType(type, Compat.listOf()));
             }
             Lookup<List<Candidate>> lookup = mergeStatic(imported, name);
             if (lookup.value().isEmpty() && lookup.complete()) {
                 imported.clear();
                 for (String type : file.staticOnDemandImports()) {
-                    imported.add(new ClassType(type, List.of()));
+                    imported.add(new ClassType(type, Compat.listOf()));
                 }
                 lookup = mergeStatic(imported, name);
             }
@@ -1187,7 +1257,7 @@ public final class TypeResolver {
                 return unresolved(ctx, args, lookup.complete() ? NO_METHOD : NO_PARENT, receiver);
             }
             Candidate c = overloads.select(lookup.value(), args, lookup.complete(),
-                    receiver instanceof ClassType r ? r.fqn() : null, typeVarBounds);
+                    receiver instanceof ClassType ? ((ClassType) receiver).fqn() : null, typeVarBounds);
             if (c == null) {
                 return unresolved(ctx, args, failureReason(args, lookup.complete()), receiver);
             }
@@ -1195,7 +1265,7 @@ public final class TypeResolver {
             boolean objectMethod = c.info().owner().equals("java.lang.Object") && args.isEmpty();
             if (objectMethod && c.info().name().equals("getClass") && receiver != null) {
                 type = new ClassType("java.lang.Class",
-                        List.of(new Wildcard("extends", receiver.erasure(typeVarBounds))));
+                        Compat.listOf(new Wildcard("extends", receiver.erasure(typeVarBounds))));
             } else if (objectMethod && c.info().name().equals("clone") && receiver instanceof ArrayType) {
                 type = receiver;
             } else {
@@ -1215,19 +1285,24 @@ public final class TypeResolver {
                 e = p.getParent();
                 p = e.getParent();
             }
-            if (p instanceof JavaParser.MemberReferenceExpressionContext m) {
+            if (p instanceof JavaParser.MemberReferenceExpressionContext) {
+                JavaParser.MemberReferenceExpressionContext m = (JavaParser.MemberReferenceExpressionContext) p;
                 return m.expression() == e;
             }
-            if (p instanceof JavaParser.StatementContext s) {
+            if (p instanceof JavaParser.StatementContext) {
+                JavaParser.StatementContext s = (JavaParser.StatementContext) p;
                 return s.statementExpression == e;
             }
-            if (p instanceof JavaParser.LocalVariableDeclarationContext d) {
+            if (p instanceof JavaParser.LocalVariableDeclarationContext) {
+                JavaParser.LocalVariableDeclarationContext d = (JavaParser.LocalVariableDeclarationContext) p;
                 return d.VAR() != null;
             }
-            if (p instanceof JavaParser.ResourceContext r) {
+            if (p instanceof JavaParser.ResourceContext) {
+                JavaParser.ResourceContext r = (JavaParser.ResourceContext) p;
                 return r.VAR() != null;
             }
-            if (p instanceof JavaParser.BinaryOperatorExpressionContext b) {
+            if (p instanceof JavaParser.BinaryOperatorExpressionContext) {
+                JavaParser.BinaryOperatorExpressionContext b = (JavaParser.BinaryOperatorExpressionContext) p;
                 return !(b.bop != null && b.bop.getText().equals("=") && b.expression(1) == e);
             }
             return p instanceof JavaParser.EnhancedForControlContext
@@ -1291,9 +1366,10 @@ public final class TypeResolver {
         /** コンストラクタの呼び出しを解決して記録する。this(...) と super(...) にも使う。 */
         JavaType constructorCall(ParserRuleContext ctx, JavaType type, JavaParser.ArgumentsContext argsCtx) {
             List<JavaType> args = argTypes(argsCtx);
-            if (!(type instanceof ClassType c)) {
+            if (!(type instanceof ClassType)) {
                 return unresolved(ctx, args, NO_RECEIVER, type);
             }
+            ClassType c = (ClassType) type;
             TypeInfo info = db.type(c.fqn());
             if (info == null) {
                 record(ctx, null, type, type, NO_TYPE);

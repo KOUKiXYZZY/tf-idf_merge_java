@@ -1,5 +1,6 @@
 package jmerge;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,9 +23,54 @@ public final class MemberPair {
     String newText; // TAKE_LEFT で置き換える記述。足すとき（LEFT_ONLY）は null
     private Outcome outcome;
     private boolean dropAsked;
-    private List<String> notes = List.of();
+    private List<String> notes = Compat.listOf();
 
-    private record Plan(Outcome outcome, String text, List<String> notes) {
+    private static final class Plan {
+        private final Outcome outcome;
+        private final String text;
+        private final List<String> notes;
+
+        Plan(Outcome outcome, String text, List<String> notes) {
+            this.outcome = outcome;
+            this.text = text;
+            this.notes = notes;
+        }
+
+        public Outcome outcome() {
+            return outcome;
+        }
+
+        public String text() {
+            return text;
+        }
+
+        public List<String> notes() {
+            return notes;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Plan)) {
+                return false;
+            }
+            Plan other = (Plan) o;
+            return java.util.Objects.equals(outcome, other.outcome)
+                    && java.util.Objects.equals(text, other.text)
+                    && java.util.Objects.equals(notes, other.notes);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(outcome, text, notes);
+        }
+
+        @Override
+        public String toString() {
+            return "Plan[outcome=" + outcome + ", text=" + text + ", notes=" + notes + "]";
+        }
     }
 
     MemberPair(MemberDiff diff, Member left, Member right) {
@@ -37,7 +83,7 @@ public final class MemberPair {
             this.status = Member.tokens(left.declaration.text()).equals(Member.tokens(right.declaration.text()))
                     ? Status.SAME : Status.CHANGED;
         } else {
-            this.leftLines = left == null ? List.of() : left.lines;
+            this.leftLines = left == null ? Compat.listOf() : left.lines;
             this.status = left == null ? Status.RIGHT_ONLY : Status.LEFT_ONLY;
         }
     }
@@ -100,7 +146,7 @@ public final class MemberPair {
 
     /** left から right への行の差分。片方にしかなければ空。 */
     public List<AbstractDelta<String>> deltas() {
-        return left == null || right == null ? List.of() : Lines.deltas(patch());
+        return left == null || right == null ? Compat.listOf() : Lines.deltas(patch());
     }
 
     /** unified diff。違いのない組、片方にしかない組では空文字列。 */
@@ -126,12 +172,12 @@ public final class MemberPair {
 
     /** この組の right 側にかかっている禁止領域。 */
     public List<Region> regions() {
-        return right == null ? List.of() : overlapping(diff.rightRegions.regions, right);
+        return right == null ? Compat.listOf() : overlapping(diff.rightRegions.regions, right);
     }
 
     /** この組の left 側にかかっている禁止領域。left を採るときに必ず残し、right の領域とぶつかれば left を優先する。 */
     public List<Region> leftRegions() {
-        return left == null ? List.of() : overlapping(diff.leftRegions.regions, left);
+        return left == null ? Compat.listOf() : overlapping(diff.leftRegions.regions, left);
     }
 
     private static List<Region> overlapping(List<Region> regions, Member m) {
@@ -174,11 +220,11 @@ public final class MemberPair {
         if (regions.isEmpty()) {
             action = Action.DROP;
             outcome = Outcome.TAKEN;
-            notes = List.of();
+            notes = Compat.listOf();
         } else {
             action = Action.NONE;
             outcome = Outcome.PROTECTED;
-            notes = List.of(describe(regions.get(0)) + " がかかっている");
+            notes = Compat.listOf(describe(regions.get(0)) + " がかかっている");
         }
         return outcome;
     }
@@ -187,7 +233,7 @@ public final class MemberPair {
     public void keepRight() {
         action = Action.NONE;
         outcome = null;
-        notes = List.of();
+        notes = Compat.listOf();
     }
 
     /**
@@ -228,7 +274,7 @@ public final class MemberPair {
     /** 領域の中身（印の行を除く）を 1 行にしたもの。 */
     private static String inside(Region r) {
         List<String> lines = r.lines();
-        return String.join(" / ", lines.subList(1, lines.size() - 1).stream().map(String::strip).toList());
+        return String.join(" / ", lines.subList(1, lines.size() - 1).stream().map(Compat::strip).collect(java.util.stream.Collectors.toList()));
     }
 
     private static String describe(Region r) {
@@ -248,13 +294,13 @@ public final class MemberPair {
             for (Region r : diff.rightRegions.regions) {
                 if (r.startLine() < range[0] && r.endLine() > range[1]) {
                     if (!leftRegions().isEmpty()) {
-                        return new Plan(Outcome.TAKEN, null, List.of(describe(r) + " がかかっているが、left に禁止領域があるので left を採った"));
+                        return new Plan(Outcome.TAKEN, null, Compat.listOf(describe(r) + " がかかっているが、left に禁止領域があるので left を採った"));
                     }
                     return new Plan(Outcome.PROTECTED, null,
-                            List.of("クラス " + left.classPath + " が " + describe(r) + " の中にある"));
+                            Compat.listOf("クラス " + left.classPath + " が " + describe(r) + " の中にある"));
                 }
             }
-            return new Plan(Outcome.TAKEN, null, List.of());
+            return new Plan(Outcome.TAKEN, null, Compat.listOf());
         }
         int first = right.declaration.firstLine();
         int last = right.declaration.lastLine();
@@ -266,7 +312,7 @@ public final class MemberPair {
                 // メンバーをまるごと含む right の領域。left に領域があれば left を優先する
                 through.add(describe(r) + " がかかっているが、left に禁止領域があるので left を採った");
             } else if (r.startLine() < first || r.endLine() > last) {
-                return new Plan(Outcome.PROTECTED, null, List.of(describe(r) + " がメンバーの外まで続いている"));
+                return new Plan(Outcome.PROTECTED, null, Compat.listOf(describe(r) + " がメンバーの外まで続いている"));
             } else {
                 inner.add(r);
             }
@@ -340,7 +386,7 @@ public final class MemberPair {
             Place place;
             if (touching == null) {
                 before = after = a + shift;
-                place = new Place(region, true, true, List.of());
+                place = new Place(region, true, true, Compat.listOf());
             } else {
                 int s = touching.getSource().getPosition();
                 int z = touching.getSource().size();
@@ -348,14 +394,14 @@ public final class MemberPair {
                 int w = touching.getTarget().size();
                 if (z > 0 && a == s) {
                     before = after = t; // 直前の行は同じ。変わった行のかたまりの前
-                    place = new Place(region, true, false, List.of());
+                    place = new Place(region, true, false, Compat.listOf());
                 } else if (z > 0 && a == s + z) {
                     before = after = t + w; // 直後の行は同じ。変わった行のかたまりの後ろ
-                    place = new Place(region, false, true, List.of());
+                    place = new Place(region, false, true, Compat.listOf());
                 } else {
                     before = t;
                     after = t + w;
-                    place = new Place(region, z == 0, z == 0, List.copyOf(touching.getTarget().getLines()));
+                    place = new Place(region, z == 0, z == 0, Compat.copyOf(touching.getTarget().getLines()));
                 }
             }
             String where = describe(region);
@@ -373,27 +419,32 @@ public final class MemberPair {
             }
             Placement placement = rule.decide(place);
             switch (placement) {
-                case HERE, BEFORE_LEFT_LINES -> at[r] = before;
-                case AFTER_LEFT_LINES -> at[r] = after;
-                case REPLACE_LEFT_LINES -> {
+                case HERE:
+                case BEFORE_LEFT_LINES:
+                    at[r] = before;
+                    break;
+                case AFTER_LEFT_LINES:
+                    at[r] = after;
+                    break;
+                case REPLACE_LEFT_LINES:
                     at[r] = before;
                     for (int i = before; i < after; i++) {
                         removed[i] = true;
                     }
                     if (after > before) {
                         notes.add(where + ": left の " + (after - before) + " 行を採らなかった: "
-                                + String.join(" / ", base.subList(before, after).stream().map(String::strip).toList()));
+                                + String.join(" / ", base.subList(before, after).stream().map(Compat::strip).collect(java.util.stream.Collectors.toList())));
                     }
-                }
-                case DROP_REGION -> {
+                    break;
+                case DROP_REGION:
                     dropped[r] = true;
                     notes.add(where + ": 領域を捨てた");
-                }
-                case CONFLICT -> {
+                    break;
+                default: {
                     String reason = !place.anchoredBefore() && !place.anchoredAfter()
                             ? "前後の行がどちらも変更されている"
                             : "その位置に left だけの行がある";
-                    return new Plan(Outcome.CONFLICT, null, List.of(where + ": " + reason));
+                    return new Plan(Outcome.CONFLICT, null, Compat.listOf(where + ": " + reason));
                 }
             }
             if (!dropped[r] && !(placement == Placement.REPLACE_LEFT_LINES && after > before)) {

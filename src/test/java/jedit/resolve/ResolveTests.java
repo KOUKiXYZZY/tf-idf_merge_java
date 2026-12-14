@@ -1,5 +1,6 @@
 package jedit.resolve;
 
+import jedit.Compat;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -15,110 +16,104 @@ public final class ResolveTests {
     private static int passed;
     private static int failed;
 
-    private static final String BASE = """
-            package p;
-            import java.util.*;
-            public class Base<T> {
-                protected List<T> items = new ArrayList<>();
-                public T first() { return items.get(0); }
-                public <T> T same(T value) { return value; }
-                public void put(Object o) {}
-                public void put(String s) {}
-                public void put(int i) {}
-                public void put(long l) {}
-                public void put(Integer boxed, Object... rest) {}
-                public void run(Runnable r) {}
-                public void run(java.util.concurrent.Callable<String> c) {}
-                public void one(Runnable r) {}
-                public static int count(String s) { return s.length(); }
-            }
-            """;
+    private static final String BASE = "package p;\n"
+            + "import java.util.*;\n"
+            + "public class Base<T> {\n"
+            + "    protected List<T> items = new ArrayList<>();\n"
+            + "    public T first() { return items.get(0); }\n"
+            + "    public <T> T same(T value) { return value; }\n"
+            + "    public void put(Object o) {}\n"
+            + "    public void put(String s) {}\n"
+            + "    public void put(int i) {}\n"
+            + "    public void put(long l) {}\n"
+            + "    public void put(Integer boxed, Object... rest) {}\n"
+            + "    public void run(Runnable r) {}\n"
+            + "    public void run(java.util.concurrent.Callable<String> c) {}\n"
+            + "    public void one(Runnable r) {}\n"
+            + "    public static int count(String s) { return s.length(); }\n"
+            + "}\n";
 
     private static final String KIND = "package p;\npublic enum Kind { A, B }\n";
 
     private static final String POINT = "package p;\npublic record Point(int x, String label) {}\n";
 
-    private static final String USE = """
-            package p;
-            import java.util.*;
-            import static p.Base.count;
-            public class Use extends Base<String> {
-                int value;
-                String name;
-                void m(Map<String, List<Integer>> map, Unknown u) {
-                    first();
-                    same(1);
-                    put("x");
-                    put(1);
-                    put(1L);
-                    put('c');
-                    put(new Object());
-                    put(null);
-                    put(Integer.valueOf(1));
-                    put(1, "a", "b");
-                    run(() -> {});
-                    one(() -> {});
-                    count(name);
-                    String value = name;
-                    value.length();
-                    map.get("k").get(0).intValue();
-                    for (var e : map.entrySet()) {
-                        e.getKey().isEmpty();
-                        e.getValue().size();
-                    }
-                    var list = new ArrayList<>();
-                    list.get(0).hashCode();
-                    Kind.valueOf("A").ordinal();
-                    Kind.values();
-                    new Point(1, "a").label().trim();
-                    u.anything();
-                    int[] arr = {1};
-                    arr.clone();
-                    List.of("a").get(0).chars();
-                    Optional.empty();
-                    List<Object> objects = List.of("t");
-                    var strings = List.of("v");
-                    Object o = name;
-                    if (o instanceof String s) {
-                        s.strip();
-                    }
-                    if (!(o instanceof Map.Entry<?, ?> entry)) {
-                        return;
-                    }
-                    entry.getKey();
-                }
-                class Inner {
-                    void k() {
-                        first();
-                        outerOnly();
-                    }
-                }
-                void outerOnly() {}
-            }
-            """;
+    private static final String USE = "package p;\n"
+            + "import java.util.*;\n"
+            + "import static p.Base.count;\n"
+            + "public class Use extends Base<String> {\n"
+            + "    int value;\n"
+            + "    String name;\n"
+            + "    void m(Map<String, List<Integer>> map, Unknown u) {\n"
+            + "        first();\n"
+            + "        same(1);\n"
+            + "        put(\"x\");\n"
+            + "        put(1);\n"
+            + "        put(1L);\n"
+            + "        put('c');\n"
+            + "        put(new Object());\n"
+            + "        put(null);\n"
+            + "        put(Integer.valueOf(1));\n"
+            + "        put(1, \"a\", \"b\");\n"
+            + "        run(() -> {});\n"
+            + "        one(() -> {});\n"
+            + "        count(name);\n"
+            + "        String value = name;\n"
+            + "        value.length();\n"
+            + "        map.get(\"k\").get(0).intValue();\n"
+            + "        for (var e : map.entrySet()) {\n"
+            + "            e.getKey().isEmpty();\n"
+            + "            e.getValue().size();\n"
+            + "        }\n"
+            + "        var list = new ArrayList<>();\n"
+            + "        list.get(0).hashCode();\n"
+            + "        Kind.valueOf(\"A\").ordinal();\n"
+            + "        Kind.values();\n"
+            + "        new Point(1, \"a\").label().trim();\n"
+            + "        u.anything();\n"
+            + "        int[] arr = {1};\n"
+            + "        arr.clone();\n"
+            + "        List.of(\"a\").get(0).chars();\n"
+            + "        Optional.empty();\n"
+            + "        List<Object> objects = List.of(\"t\");\n"
+            + "        var strings = List.of(\"v\");\n"
+            + "        Object o = name;\n"
+            + "        if (o instanceof String s) {\n"
+            + "            s.strip();\n"
+            + "        }\n"
+            + "        if (!(o instanceof Map.Entry<?, ?> entry)) {\n"
+            + "            return;\n"
+            + "        }\n"
+            + "        entry.getKey();\n"
+            + "    }\n"
+            + "    class Inner {\n"
+            + "        void k() {\n"
+            + "            first();\n"
+            + "            outerOnly();\n"
+            + "        }\n"
+            + "    }\n"
+            + "    void outerOnly() {}\n"
+            + "}\n";
 
-    private static final String CHILD = """
-            package p;
-            public class Child extends Missing {
-                void f(String s) {}
-                static void helper(long x) {}
-                void g() {
-                    f("a");
-                    h();
-                    helper(1);
-                    toString();
-                }
-            }
-            """;
+    private static final String CHILD = "package p;\n"
+            + "public class Child extends Missing {\n"
+            + "    void f(String s) {}\n"
+            + "    static void helper(long x) {}\n"
+            + "    void g() {\n"
+            + "        f(\"a\");\n"
+            + "        h();\n"
+            + "        helper(1);\n"
+            + "        toString();\n"
+            + "    }\n"
+            + "}\n";
 
     public static void main(String[] args) throws Exception {
         Path dir = Files.createTempDirectory("jedit-resolve-test");
         Path src = Files.createDirectories(dir.resolve("src/p"));
-        Files.writeString(src.resolve("Base.java"), BASE);
-        Files.writeString(src.resolve("Kind.java"), KIND);
-        Files.writeString(src.resolve("Point.java"), POINT);
-        Files.writeString(src.resolve("Use.java"), USE);
-        Files.writeString(src.resolve("Child.java"), CHILD);
+        Compat.writeString(src.resolve("Base.java"), BASE);
+        Compat.writeString(src.resolve("Kind.java"), KIND);
+        Compat.writeString(src.resolve("Point.java"), POINT);
+        Compat.writeString(src.resolve("Use.java"), USE);
+        Compat.writeString(src.resolve("Child.java"), CHILD);
 
         try (SymbolDb db = SymbolDb.open(dir.resolve("symbols.db"))) {
             db.indexJdk();
@@ -239,10 +234,10 @@ public final class ResolveTests {
     private static CallEdit call(JavaSource src, String text, int nth) {
         List<CallEdit> all = new java.util.ArrayList<>(src.calls());
         all.addAll(src.creations());
-        List<CallEdit> matches = all.stream().filter(c -> c.text().equals(text)).toList();
+        List<CallEdit> matches = all.stream().filter(c -> c.text().equals(text)).collect(java.util.stream.Collectors.toList());
         if (nth >= matches.size()) {
             throw new IllegalStateException("no such call: " + text + " #" + nth + " in "
-                    + all.stream().map(CallEdit::text).toList());
+                    + all.stream().map(CallEdit::text).collect(java.util.stream.Collectors.toList()));
         }
         return matches.get(nth);
     }

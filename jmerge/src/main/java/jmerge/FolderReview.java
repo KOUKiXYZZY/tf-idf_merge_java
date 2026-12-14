@@ -1,5 +1,6 @@
 package jmerge;
 
+import jedit.Compat;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
@@ -38,11 +39,136 @@ public final class FolderReview {
      * @param review  調査結果（調べられなかったときは null）
      * @param problem 調べられなかった理由（調べられたときは null）
      */
-    public record FileReview(Path merged, Path left, Path right, MergeReview review, String problem) {
+    public static final class FileReview {
+        private final Path merged;
+        private final Path left;
+        private final Path right;
+        private final MergeReview review;
+        private final String problem;
+
+        public FileReview(Path merged, Path left, Path right, MergeReview review, String problem) {
+            this.merged = merged;
+            this.left = left;
+            this.right = right;
+            this.review = review;
+            this.problem = problem;
+        }
+
+        public Path merged() {
+            return merged;
+        }
+
+        public Path left() {
+            return left;
+        }
+
+        public Path right() {
+            return right;
+        }
+
+        public MergeReview review() {
+            return review;
+        }
+
+        public String problem() {
+            return problem;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof FileReview)) {
+                return false;
+            }
+            FileReview other = (FileReview) o;
+            return java.util.Objects.equals(merged, other.merged)
+                    && java.util.Objects.equals(left, other.left)
+                    && java.util.Objects.equals(right, other.right)
+                    && java.util.Objects.equals(review, other.review)
+                    && java.util.Objects.equals(problem, other.problem);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(merged, left, right, review, problem);
+        }
+
+        @Override
+        public String toString() {
+            return "FileReview[merged=" + merged + ", left=" + left + ", right=" + right + ", review=" + review + ", problem=" + problem + "]";
+        }
     }
 
-    private record Loaded(Path merged, Path left, Path right, JavaSource leftSource, JavaSource rightSource,
-                          JavaSource mergedSource) {
+    private static final class Loaded {
+        private final Path merged;
+        private final Path left;
+        private final Path right;
+        private final JavaSource leftSource;
+        private final JavaSource rightSource;
+        private final JavaSource mergedSource;
+
+        Loaded(Path merged, Path left, Path right, JavaSource leftSource, JavaSource rightSource,
+                JavaSource mergedSource) {
+            this.merged = merged;
+            this.left = left;
+            this.right = right;
+            this.leftSource = leftSource;
+            this.rightSource = rightSource;
+            this.mergedSource = mergedSource;
+        }
+
+        public Path merged() {
+            return merged;
+        }
+
+        public Path left() {
+            return left;
+        }
+
+        public Path right() {
+            return right;
+        }
+
+        public JavaSource leftSource() {
+            return leftSource;
+        }
+
+        public JavaSource rightSource() {
+            return rightSource;
+        }
+
+        public JavaSource mergedSource() {
+            return mergedSource;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Loaded)) {
+                return false;
+            }
+            Loaded other = (Loaded) o;
+            return java.util.Objects.equals(merged, other.merged)
+                    && java.util.Objects.equals(left, other.left)
+                    && java.util.Objects.equals(right, other.right)
+                    && java.util.Objects.equals(leftSource, other.leftSource)
+                    && java.util.Objects.equals(rightSource, other.rightSource)
+                    && java.util.Objects.equals(mergedSource, other.mergedSource);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(merged, left, right, leftSource, rightSource, mergedSource);
+        }
+
+        @Override
+        public String toString() {
+            return "Loaded[merged=" + merged + ", left=" + left + ", right=" + right + ", leftSource=" + leftSource + ", rightSource=" + rightSource + ", mergedSource=" + mergedSource + "]";
+        }
     }
 
     private final List<FileReview> files = new ArrayList<>();
@@ -73,7 +199,8 @@ public final class FolderReview {
         }
         Similarity similarity = Similarity.tfidf(corpus, options);
         for (Object entry : entries) {
-            if (entry instanceof Loaded l) {
+            if (entry instanceof Loaded) {
+                Loaded l = (Loaded) entry;
                 files.add(new FileReview(l.merged(), l.left(), l.right(),
                         MergeReview.of(l.leftSource(), l.rightSource(), l.mergedSource(), options, similarity), null));
             } else {
@@ -92,7 +219,7 @@ public final class FolderReview {
 
     /** ファイルごとの結果。ファイルのパスの順。 */
     public List<FileReview> files() {
-        return List.copyOf(files);
+        return Compat.copyOf(files);
     }
 
     /** 判定ごとの、かたまりの数。 */
@@ -200,7 +327,7 @@ public final class FolderReview {
     private static List<Path> javaFiles(Path root) {
         try (Stream<Path> s = Files.walk(root)) {
             return s.filter(p -> Files.isRegularFile(p) && p.getFileName().toString().endsWith(".java")).sorted()
-                    .toList();
+                    .collect(java.util.stream.Collectors.toList());
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -224,7 +351,7 @@ public final class FolderReview {
         if (candidates.size() == 1) {
             return candidates.get(0);
         }
-        List<Path> samePackage = candidates.stream().filter(p -> packageOf(read(p, charset)).equals(pkg)).toList();
+        List<Path> samePackage = candidates.stream().filter(p -> packageOf(read(p, charset)).equals(pkg)).collect(java.util.stream.Collectors.toList());
         if (samePackage.size() != 1) {
             throw new IllegalStateException(side + " に同じ名前のファイルが " + candidates.size()
                     + " 個あり、package で 1 つに決まらない");
@@ -247,7 +374,7 @@ public final class FolderReview {
 
     private static String read(Path file, Charset charset) {
         try {
-            return Files.readString(file, charset);
+            return Compat.readString(file, charset);
         } catch (CharacterCodingException e) {
             throw new IllegalStateException(file + " を " + charset + " として読めない（--encoding で文字コードを指定する）");
         } catch (IOException e) {
@@ -270,7 +397,7 @@ public final class FolderReview {
             if (a.startsWith("--encoding=")) {
                 charset = Charset.forName(a.substring(11));
             } else if (a.startsWith("--csv=")) {
-                csv = Path.of(a.substring(6));
+                csv = java.nio.file.Paths.get(a.substring(6));
             } else if (a.startsWith("--low=")) {
                 low = Double.parseDouble(a.substring(6));
             } else if (a.startsWith("--margin=")) {
@@ -286,11 +413,11 @@ public final class FolderReview {
                     + " [--encoding=MS932] [--csv=出力先.csv] [--low=0.2] [--margin=0.1] [--comments]");
             System.exit(2);
         }
-        FolderReview review = of(Path.of(paths.get(0)), Path.of(paths.get(1)), Path.of(paths.get(2)),
+        FolderReview review = of(java.nio.file.Paths.get(paths.get(0)), java.nio.file.Paths.get(paths.get(1)), java.nio.file.Paths.get(paths.get(2)),
                 Options.defaults().thresholds(low, margin).commentsAsTerms(comments), charset);
-        new PrintStream(System.out, true, StandardCharsets.UTF_8).print(review.report());
+        Compat.utf8(System.out).print(review.report());
         if (csv != null) {
-            Files.writeString(csv, "﻿" + review.csv(), StandardCharsets.UTF_8); // Excel で開けるよう BOM つき
+            Compat.writeString(csv, "﻿" + review.csv(), StandardCharsets.UTF_8); // Excel で開けるよう BOM つき
         }
     }
 }

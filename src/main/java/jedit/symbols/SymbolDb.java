@@ -1,5 +1,6 @@
 package jedit.symbols;
 
+import jedit.Compat;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -48,65 +49,60 @@ public final class SymbolDb implements AutoCloseable {
     private void createSchema() throws SQLException {
         try (Statement st = conn.createStatement()) {
             st.execute("PRAGMA synchronous = OFF");
-            st.execute("""
-                    CREATE TABLE IF NOT EXISTS types (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        fqn TEXT NOT NULL UNIQUE,
-                        package TEXT NOT NULL,
-                        simple_name TEXT NOT NULL,
-                        outer_fqn TEXT,
-                        kind TEXT NOT NULL,
-                        type_params TEXT NOT NULL,
-                        access_modifier TEXT,
-                        is_static INTEGER NOT NULL,
-                        is_final INTEGER NOT NULL,
-                        is_abstract INTEGER NOT NULL,
-                        origin TEXT NOT NULL,
-                        origin_path TEXT NOT NULL,
-                        line INTEGER
-                    )""");
-            st.execute("""
-                    CREATE TABLE IF NOT EXISTS type_relations (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        type_id INTEGER NOT NULL,
-                        relation TEXT NOT NULL,
-                        parent_type TEXT NOT NULL
-                    )""");
-            st.execute("""
-                    CREATE TABLE IF NOT EXISTS methods (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        type_id INTEGER NOT NULL,
-                        kind TEXT NOT NULL,
-                        name TEXT NOT NULL,
-                        param_count INTEGER NOT NULL,
-                        param_types TEXT NOT NULL,
-                        return_type TEXT,
-                        type_params TEXT NOT NULL,
-                        access_modifier TEXT,
-                        is_static INTEGER NOT NULL,
-                        is_abstract INTEGER NOT NULL,
-                        is_varargs INTEGER NOT NULL,
-                        line INTEGER
-                    )""");
-            st.execute("""
-                    CREATE TABLE IF NOT EXISTS fields (
-                        id INTEGER PRIMARY KEY AUTOINCREMENT,
-                        type_id INTEGER NOT NULL,
-                        kind TEXT NOT NULL,
-                        name TEXT NOT NULL,
-                        type TEXT,
-                        access_modifier TEXT,
-                        is_static INTEGER NOT NULL,
-                        is_final INTEGER NOT NULL,
-                        line INTEGER
-                    )""");
-            st.execute("""
-                    CREATE TABLE IF NOT EXISTS sources (
-                        origin_path TEXT PRIMARY KEY,
-                        origin TEXT NOT NULL,
-                        fingerprint TEXT NOT NULL,
-                        indexed_at TEXT NOT NULL
-                    )""");
+            st.execute("CREATE TABLE IF NOT EXISTS types (\n"
+                    + "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+                    + "    fqn TEXT NOT NULL UNIQUE,\n"
+                    + "    package TEXT NOT NULL,\n"
+                    + "    simple_name TEXT NOT NULL,\n"
+                    + "    outer_fqn TEXT,\n"
+                    + "    kind TEXT NOT NULL,\n"
+                    + "    type_params TEXT NOT NULL,\n"
+                    + "    access_modifier TEXT,\n"
+                    + "    is_static INTEGER NOT NULL,\n"
+                    + "    is_final INTEGER NOT NULL,\n"
+                    + "    is_abstract INTEGER NOT NULL,\n"
+                    + "    origin TEXT NOT NULL,\n"
+                    + "    origin_path TEXT NOT NULL,\n"
+                    + "    line INTEGER\n"
+                    + ")");
+            st.execute("CREATE TABLE IF NOT EXISTS type_relations (\n"
+                    + "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+                    + "    type_id INTEGER NOT NULL,\n"
+                    + "    relation TEXT NOT NULL,\n"
+                    + "    parent_type TEXT NOT NULL\n"
+                    + ")");
+            st.execute("CREATE TABLE IF NOT EXISTS methods (\n"
+                    + "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+                    + "    type_id INTEGER NOT NULL,\n"
+                    + "    kind TEXT NOT NULL,\n"
+                    + "    name TEXT NOT NULL,\n"
+                    + "    param_count INTEGER NOT NULL,\n"
+                    + "    param_types TEXT NOT NULL,\n"
+                    + "    return_type TEXT,\n"
+                    + "    type_params TEXT NOT NULL,\n"
+                    + "    access_modifier TEXT,\n"
+                    + "    is_static INTEGER NOT NULL,\n"
+                    + "    is_abstract INTEGER NOT NULL,\n"
+                    + "    is_varargs INTEGER NOT NULL,\n"
+                    + "    line INTEGER\n"
+                    + ")");
+            st.execute("CREATE TABLE IF NOT EXISTS fields (\n"
+                    + "    id INTEGER PRIMARY KEY AUTOINCREMENT,\n"
+                    + "    type_id INTEGER NOT NULL,\n"
+                    + "    kind TEXT NOT NULL,\n"
+                    + "    name TEXT NOT NULL,\n"
+                    + "    type TEXT,\n"
+                    + "    access_modifier TEXT,\n"
+                    + "    is_static INTEGER NOT NULL,\n"
+                    + "    is_final INTEGER NOT NULL,\n"
+                    + "    line INTEGER\n"
+                    + ")");
+            st.execute("CREATE TABLE IF NOT EXISTS sources (\n"
+                    + "    origin_path TEXT PRIMARY KEY,\n"
+                    + "    origin TEXT NOT NULL,\n"
+                    + "    fingerprint TEXT NOT NULL,\n"
+                    + "    indexed_at TEXT NOT NULL\n"
+                    + ")");
             st.execute("CREATE INDEX IF NOT EXISTS idx_types_simple ON types(simple_name)");
             st.execute("CREATE INDEX IF NOT EXISTS idx_types_package ON types(package)");
             st.execute("CREATE INDEX IF NOT EXISTS idx_types_origin ON types(origin_path)");
@@ -130,7 +126,7 @@ public final class SymbolDb implements AutoCloseable {
 
     /** フォルダの下の .java をすべて読んで宣言を入れる。JDK と jar を先に入れておくこと。 */
     public void indexSources(Path root) {
-        SourceIndexer.indexPaths(this, List.of(root));
+        SourceIndexer.indexPaths(this, Compat.listOf(root));
     }
 
     /**
@@ -161,7 +157,7 @@ public final class SymbolDb implements AutoCloseable {
 
     /** その型が直接宣言している、指定した名前のメソッド。 */
     public List<MethodInfo> methods(String fqn, String name) {
-        return methodsByName(fqn).getOrDefault(name, List.of());
+        return methodsByName(fqn).getOrDefault(name, Compat.listOf());
     }
 
     /** その型が直接宣言しているメソッドすべて（コンストラクタを除く）。 */
@@ -177,7 +173,7 @@ public final class SymbolDb implements AutoCloseable {
 
     /** その型が直接宣言しているコンストラクタ。 */
     public List<MethodInfo> constructors(String fqn) {
-        return methodsByName(fqn).getOrDefault("<init>", List.of());
+        return methodsByName(fqn).getOrDefault("<init>", Compat.listOf());
     }
 
     /** その型が直接宣言している、指定した名前のフィールド。なければ null。 */
@@ -195,7 +191,7 @@ public final class SymbolDb implements AutoCloseable {
                     result.put("types " + rs.getString(1), rs.getLong(2));
                 }
             }
-            for (String table : List.of("type_relations", "methods", "fields")) {
+            for (String table : Compat.listOf("type_relations", "methods", "fields")) {
                 try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM " + table)) {
                     result.put(table, rs.getLong(1));
                 }
@@ -226,9 +222,8 @@ public final class SymbolDb implements AutoCloseable {
 
     private List<TypeRelation> loadRelations(String fqn) {
         List<TypeRelation> list = new ArrayList<>();
-        try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT r.relation, r.parent_type FROM type_relations r
-                JOIN types t ON t.id = r.type_id WHERE t.fqn = ? ORDER BY r.id""")) {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT r.relation, r.parent_type FROM type_relations r\n"
+                + "JOIN types t ON t.id = r.type_id WHERE t.fqn = ? ORDER BY r.id")) {
             ps.setString(1, fqn);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -247,8 +242,7 @@ public final class SymbolDb implements AutoCloseable {
 
     private Map<String, List<MethodInfo>> loadMethods(String fqn) {
         Map<String, List<MethodInfo>> map = new HashMap<>();
-        try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT m.* FROM methods m JOIN types t ON t.id = m.type_id WHERE t.fqn = ? ORDER BY m.id""")) {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT m.* FROM methods m JOIN types t ON t.id = m.type_id WHERE t.fqn = ? ORDER BY m.id")) {
             ps.setString(1, fqn);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -268,8 +262,7 @@ public final class SymbolDb implements AutoCloseable {
 
     private Map<String, FieldInfo> loadFields(String fqn) {
         Map<String, FieldInfo> map = new HashMap<>();
-        try (PreparedStatement ps = conn.prepareStatement("""
-                SELECT f.* FROM fields f JOIN types t ON t.id = f.type_id WHERE t.fqn = ? ORDER BY f.id""")) {
+        try (PreparedStatement ps = conn.prepareStatement("SELECT f.* FROM fields f JOIN types t ON t.id = f.type_id WHERE t.fqn = ? ORDER BY f.id")) {
             ps.setString(1, fqn);
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -296,19 +289,16 @@ public final class SymbolDb implements AutoCloseable {
     void begin() {
         try {
             conn.setAutoCommit(false);
-            insertType = conn.prepareStatement("""
-                    INSERT OR IGNORE INTO types (fqn, package, simple_name, outer_fqn, kind, type_params,
-                        access_modifier, is_static, is_final, is_abstract, origin, origin_path, line)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""");
+            insertType = conn.prepareStatement("INSERT OR IGNORE INTO types (fqn, package, simple_name, outer_fqn, kind, type_params,\n"
+                    + "    access_modifier, is_static, is_final, is_abstract, origin, origin_path, line)\n"
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             insertRelation = conn.prepareStatement(
                     "INSERT INTO type_relations (type_id, relation, parent_type) VALUES (?, ?, ?)");
-            insertMethod = conn.prepareStatement("""
-                    INSERT INTO methods (type_id, kind, name, param_count, param_types, return_type, type_params,
-                        access_modifier, is_static, is_abstract, is_varargs, line)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""");
-            insertField = conn.prepareStatement("""
-                    INSERT INTO fields (type_id, kind, name, type, access_modifier, is_static, is_final, line)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)""");
+            insertMethod = conn.prepareStatement("INSERT INTO methods (type_id, kind, name, param_count, param_types, return_type, type_params,\n"
+                    + "    access_modifier, is_static, is_abstract, is_varargs, line)\n"
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            insertField = conn.prepareStatement("INSERT INTO fields (type_id, kind, name, type, access_modifier, is_static, is_final, line)\n"
+                    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
             lastId = conn.prepareStatement("SELECT last_insert_rowid()");
             clearCaches();
         } catch (SQLException e) {
@@ -323,7 +313,7 @@ public final class SymbolDb implements AutoCloseable {
             insertField.executeBatch();
             conn.commit();
             conn.setAutoCommit(true);
-            for (PreparedStatement ps : List.of(insertType, insertRelation, insertMethod, insertField, lastId)) {
+            for (PreparedStatement ps : Compat.listOf(insertType, insertRelation, insertMethod, insertField, lastId)) {
                 ps.close();
             }
             clearCaches();
@@ -459,7 +449,7 @@ public final class SymbolDb implements AutoCloseable {
     private void deleteWhere(String condition, String value) {
         String ids = "(SELECT id FROM types WHERE " + condition + ")";
         try {
-            for (String table : List.of("type_relations", "methods", "fields")) {
+            for (String table : Compat.listOf("type_relations", "methods", "fields")) {
                 try (PreparedStatement ps = conn.prepareStatement(
                         "DELETE FROM " + table + " WHERE type_id IN " + ids)) {
                     ps.setString(1, value);
@@ -488,9 +478,8 @@ public final class SymbolDb implements AutoCloseable {
     }
 
     void markIndexed(String originPath, String origin, String fingerprint) {
-        try (PreparedStatement ps = conn.prepareStatement("""
-                INSERT OR REPLACE INTO sources (origin_path, origin, fingerprint, indexed_at)
-                VALUES (?, ?, ?, datetime('now'))""")) {
+        try (PreparedStatement ps = conn.prepareStatement("INSERT OR REPLACE INTO sources (origin_path, origin, fingerprint, indexed_at)\n"
+                + "VALUES (?, ?, ?, datetime('now'))")) {
             ps.setString(1, originPath);
             ps.setString(2, origin);
             ps.setString(3, fingerprint);
@@ -502,9 +491,9 @@ public final class SymbolDb implements AutoCloseable {
 
     private static List<String> split(String joined) {
         if (joined == null || joined.isEmpty()) {
-            return List.of();
+            return Compat.listOf();
         }
-        return List.of(joined.split(SEP));
+        return Compat.listOf(joined.split(SEP));
     }
 
     @Override

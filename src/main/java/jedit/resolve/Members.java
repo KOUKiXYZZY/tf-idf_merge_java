@@ -1,5 +1,6 @@
 package jedit.resolve;
 
+import jedit.Compat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -28,26 +29,161 @@ final class Members {
     enum Fit { YES, NO, MAYBE }
 
     /** 探した結果。complete が false なら、親の型が表になく、見落としがあり得る。 */
-    record Lookup<T>(T value, boolean complete) {
+    static final class Lookup<T> {
+        private final T value;
+        private final boolean complete;
+
+        Lookup(T value, boolean complete) {
+            this.value = value;
+            this.complete = complete;
+        }
+
+        public T value() {
+            return value;
+        }
+
+        public boolean complete() {
+            return complete;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Lookup<?>)) {
+                return false;
+            }
+            Lookup<?> other = (Lookup<?>) o;
+            return java.util.Objects.equals(value, other.value)
+                    && complete == other.complete;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(value, complete);
+        }
+
+        @Override
+        public String toString() {
+            return "Lookup[value=" + value + ", complete=" + complete + "]";
+        }
     }
 
     /** オーバーロードの候補 1 つ。メソッド自身の型変数は名前の末尾に # を付けて区別する。 */
-    record Candidate(MethodInfo info, List<JavaType> params, List<JavaType> erasedParams, JavaType returnType,
-                     List<String> methodVars) {
+    static final class Candidate {
+        private final MethodInfo info;
+        private final List<JavaType> params;
+        private final List<JavaType> erasedParams;
+        private final JavaType returnType;
+        private final List<String> methodVars;
+
+        Candidate(MethodInfo info, List<JavaType> params, List<JavaType> erasedParams, JavaType returnType,
+                List<String> methodVars) {
+            this.info = info;
+            this.params = params;
+            this.erasedParams = erasedParams;
+            this.returnType = returnType;
+            this.methodVars = methodVars;
+        }
+
+        public MethodInfo info() {
+            return info;
+        }
+
+        public List<JavaType> params() {
+            return params;
+        }
+
+        public List<JavaType> erasedParams() {
+            return erasedParams;
+        }
+
+        public JavaType returnType() {
+            return returnType;
+        }
+
+        public List<String> methodVars() {
+            return methodVars;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Candidate)) {
+                return false;
+            }
+            Candidate other = (Candidate) o;
+            return java.util.Objects.equals(info, other.info)
+                    && java.util.Objects.equals(params, other.params)
+                    && java.util.Objects.equals(erasedParams, other.erasedParams)
+                    && java.util.Objects.equals(returnType, other.returnType)
+                    && java.util.Objects.equals(methodVars, other.methodVars);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(info, params, erasedParams, returnType, methodVars);
+        }
+
+        @Override
+        public String toString() {
+            return "Candidate[info=" + info + ", params=" + params + ", erasedParams=" + erasedParams + ", returnType=" + returnType + ", methodVars=" + methodVars + "]";
+        }
     }
 
-    private record Ancestors(List<ClassType> types, boolean complete) {
+    private static final class Ancestors {
+        private final List<ClassType> types;
+        private final boolean complete;
+
+        Ancestors(List<ClassType> types, boolean complete) {
+            this.types = types;
+            this.complete = complete;
+        }
+
+        public List<ClassType> types() {
+            return types;
+        }
+
+        public boolean complete() {
+            return complete;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Ancestors)) {
+                return false;
+            }
+            Ancestors other = (Ancestors) o;
+            return java.util.Objects.equals(types, other.types)
+                    && complete == other.complete;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(types, complete);
+        }
+
+        @Override
+        public String toString() {
+            return "Ancestors[types=" + types + ", complete=" + complete + "]";
+        }
     }
 
-    private static final Map<String, List<String>> WIDENING = Map.of(
-            "byte", List.of("short", "int", "long", "float", "double"),
-            "short", List.of("int", "long", "float", "double"),
-            "char", List.of("int", "long", "float", "double"),
-            "int", List.of("long", "float", "double"),
-            "long", List.of("float", "double"),
-            "float", List.of("double"));
+    private static final Map<String, List<String>> WIDENING = Compat.mapOf(
+            "byte", Compat.listOf("short", "int", "long", "float", "double"),
+            "short", Compat.listOf("int", "long", "float", "double"),
+            "char", Compat.listOf("int", "long", "float", "double"),
+            "int", Compat.listOf("long", "float", "double"),
+            "long", Compat.listOf("float", "double"),
+            "float", Compat.listOf("double"));
 
-    static final Map<String, String> BOXES = Map.of(
+    static final Map<String, String> BOXES = Compat.mapOf(
             "boolean", "java.lang.Boolean", "byte", "java.lang.Byte", "short", "java.lang.Short",
             "char", "java.lang.Character", "int", "java.lang.Integer", "long", "java.lang.Long",
             "float", "java.lang.Float", "double", "java.lang.Double", "void", "java.lang.Void");
@@ -57,7 +193,7 @@ final class Members {
     private final Map<String, Set<String>> visibleVarCache = new HashMap<>();
     private final Map<String, Optional<Integer>> functionalArityCache = new HashMap<>();
     /** いま解いているファイルの最上位の型。private なメンバーが見えるかどうかに使う。 */
-    Set<String> currentTopLevels = Set.of();
+    Set<String> currentTopLevels = Compat.setOf();
 
     Members(SymbolDb db) {
         this.db = db;
@@ -71,7 +207,7 @@ final class Members {
 
     List<String> typeParams(String fqn) {
         TypeInfo info = db.type(fqn);
-        return info == null ? List.of() : info.typeParamNames();
+        return info == null ? Compat.listOf() : info.typeParamNames();
     }
 
     /** その型の宣言の中で見えている型変数の名前（自分と、外側の型のもの）。 */
@@ -107,7 +243,7 @@ final class Members {
     private Map<String, JavaType> substitution(ClassType type) {
         List<String> names = typeParams(type.fqn());
         if (names.isEmpty()) {
-            return Map.of();
+            return Compat.mapOf();
         }
         if (names.size() != type.args().size()) {
             return null;
@@ -141,8 +277,9 @@ final class Members {
                 continue;
             }
             JavaType parent = JavaType.parse(relation.parentType(), visible);
-            parent = map == null ? parent.erasure(Map.of()) : parent.substitute(map);
-            if (parent instanceof ClassType c) {
+            parent = map == null ? parent.erasure(Compat.mapOf()) : parent.substitute(map);
+            if (parent instanceof ClassType) {
+                ClassType c = (ClassType) parent;
                 list.add(c);
             }
         }
@@ -204,7 +341,8 @@ final class Members {
 
     /** type を、祖先 target の型として見た形（型引数つき）。祖先でなければ null。 */
     ClassType asSuper(JavaType type, String target) {
-        if (type instanceof ClassType c) {
+        if (type instanceof ClassType) {
+            ClassType c = (ClassType) type;
             for (ClassType ancestor : ancestors(c).types()) {
                 if (ancestor.fqn().equals(target)) {
                     return ancestor;
@@ -225,8 +363,9 @@ final class Members {
         if (s instanceof JavaType.Null) {
             return t instanceof Primitive ? Fit.NO : Fit.YES;
         }
-        if (s instanceof Primitive ps) {
-            return t instanceof Primitive pt && widens(ps.name(), pt.name()) ? Fit.YES : Fit.NO;
+        if (s instanceof Primitive) {
+            Primitive ps = (Primitive) s;
+            return t instanceof Primitive && widens(ps.name(), ((Primitive) t).name()) ? Fit.YES : Fit.NO;
         }
         if (t instanceof Primitive) {
             return Fit.NO;
@@ -237,23 +376,25 @@ final class Members {
         if (t.equals(JavaType.OBJECT)) {
             return Fit.YES;
         }
-        if (s instanceof ArrayType as) {
-            if (t instanceof ArrayType at) {
+        if (s instanceof ArrayType) {
+            ArrayType as = (ArrayType) s;
+            if (t instanceof ArrayType) {
+                ArrayType at = (ArrayType) t;
                 if (as.component() instanceof Primitive || at.component() instanceof Primitive) {
                     return as.component().equals(at.component()) ? Fit.YES : Fit.NO;
                 }
                 return subtype(as.component(), at.component());
             }
-            return t instanceof ClassType c && (c.fqn().equals("java.lang.Cloneable")
-                    || c.fqn().equals("java.io.Serializable")) ? Fit.YES : Fit.NO;
+            return t instanceof ClassType && (((ClassType) t).fqn().equals("java.lang.Cloneable")
+                    || ((ClassType) t).fqn().equals("java.io.Serializable")) ? Fit.YES : Fit.NO;
         }
-        if (s instanceof ClassType cs && t instanceof ClassType ct) {
-            if (cs.fqn().equals(ct.fqn())) {
+        if (s instanceof ClassType && t instanceof ClassType) {
+            if (((ClassType) s).fqn().equals(((ClassType) t).fqn())) {
                 return Fit.YES;
             }
-            Ancestors ancestors = ancestors(new ClassType(cs.fqn(), List.of()));
+            Ancestors ancestors = ancestors(new ClassType(((ClassType) s).fqn(), Compat.listOf()));
             for (ClassType ancestor : ancestors.types()) {
-                if (ancestor.fqn().equals(ct.fqn())) {
+                if (ancestor.fqn().equals(((ClassType) t).fqn())) {
                     return Fit.YES;
                 }
             }
@@ -268,17 +409,18 @@ final class Members {
     }
 
     static boolean widens(String from, String to) {
-        return from.equals(to) || WIDENING.getOrDefault(from, List.of()).contains(to);
+        return from.equals(to) || WIDENING.getOrDefault(from, Compat.listOf()).contains(to);
     }
 
     static JavaType box(JavaType type) {
-        return type instanceof Primitive p && BOXES.containsKey(p.name())
-                ? new ClassType(BOXES.get(p.name()), List.of()) : type;
+        return type instanceof Primitive && BOXES.containsKey(((Primitive) type).name())
+                ? new ClassType(BOXES.get(((Primitive) type).name()), Compat.listOf()) : type;
     }
 
     /** ラッパー型ならプリミティブ型、そうでなければ null。 */
     static Primitive unbox(JavaType type) {
-        if (type instanceof ClassType c) {
+        if (type instanceof ClassType) {
+            ClassType c = (ClassType) type;
             for (Map.Entry<String, String> e : BOXES.entrySet()) {
                 if (e.getValue().equals(c.fqn()) && !e.getKey().equals("void")) {
                     return new Primitive(e.getKey());
@@ -326,7 +468,7 @@ final class Members {
 
     /** 型 owner、またはその祖先が持つ入れ子型 name の完全修飾名。なければ null。 */
     String memberType(String owner, String name) {
-        for (ClassType ancestor : ancestors(new ClassType(owner, List.of())).types()) {
+        for (ClassType ancestor : ancestors(new ClassType(owner, Compat.listOf())).types()) {
             if (db.type(ancestor.fqn() + "." + name) != null) {
                 return ancestor.fqn() + "." + name;
             }
@@ -359,13 +501,13 @@ final class Members {
     /** あとから見つかった newOwner のメソッドが、oldOwner の同じシグネチャのメソッドを上書きしているか。 */
     private boolean overrides(String newOwner, String oldOwner) {
         return !newOwner.equals(oldOwner)
-                && subtype(new ClassType(newOwner, List.of()), new ClassType(oldOwner, List.of())) == Fit.YES;
+                && subtype(new ClassType(newOwner, Compat.listOf()), new ClassType(oldOwner, Compat.listOf())) == Fit.YES;
     }
 
     /** その型が直接宣言しているコンストラクタ。 */
     Lookup<List<Candidate>> constructors(ClassType type) {
         if (db.type(type.fqn()) == null) {
-            return new Lookup<>(List.of(), false);
+            return new Lookup<>(Compat.listOf(), false);
         }
         List<Candidate> list = new ArrayList<>();
         for (MethodInfo info : db.constructors(type.fqn())) {
@@ -389,7 +531,7 @@ final class Members {
             String bound = TypeInfo.paramBound(param);
             bounds.put(TypeInfo.paramName(param), bound == null ? JavaType.OBJECT : JavaType.parse(bound, visible));
         }
-        Map<String, JavaType> map = staticAccess ? Map.of() : substitution(owner);
+        Map<String, JavaType> map = staticAccess ? Compat.mapOf() : substitution(owner);
         boolean raw = map == null;
 
         List<JavaType> params = new ArrayList<>();
@@ -415,7 +557,7 @@ final class Members {
      */
     Integer functionalArity(String fqn) {
         return functionalArityCache.computeIfAbsent(fqn, key -> {
-            Ancestors ancestors = ancestors(new ClassType(key, List.of()));
+            Ancestors ancestors = ancestors(new ClassType(key, Compat.listOf()));
             if (!ancestors.complete()) {
                 return Optional.empty();
             }

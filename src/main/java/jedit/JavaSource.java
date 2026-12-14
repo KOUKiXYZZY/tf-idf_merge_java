@@ -50,8 +50,74 @@ public final class JavaSource {
     private IntUnaryOperator insertionShift = line -> line;
 
     /** ほかのソースから写してくるメンバー 1 つ。rename はコンストラクタの名前を直すとき。 */
-    private record Copy(ParserRuleContext target, boolean field, JavaSource from, ParserRuleContext context,
-                        Token rename, String newName) {
+    private static final class Copy {
+        private final ParserRuleContext target;
+        private final boolean field;
+        private final JavaSource from;
+        private final ParserRuleContext context;
+        private final Token rename;
+        private final String newName;
+
+        Copy(ParserRuleContext target, boolean field, JavaSource from, ParserRuleContext context,
+                Token rename, String newName) {
+            this.target = target;
+            this.field = field;
+            this.from = from;
+            this.context = context;
+            this.rename = rename;
+            this.newName = newName;
+        }
+
+        public ParserRuleContext target() {
+            return target;
+        }
+
+        public boolean field() {
+            return field;
+        }
+
+        public JavaSource from() {
+            return from;
+        }
+
+        public ParserRuleContext context() {
+            return context;
+        }
+
+        public Token rename() {
+            return rename;
+        }
+
+        public String newName() {
+            return newName;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Copy)) {
+                return false;
+            }
+            Copy other = (Copy) o;
+            return java.util.Objects.equals(target, other.target)
+                    && field == other.field
+                    && java.util.Objects.equals(from, other.from)
+                    && java.util.Objects.equals(context, other.context)
+                    && java.util.Objects.equals(rename, other.rename)
+                    && java.util.Objects.equals(newName, other.newName);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(target, field, from, context, rename, newName);
+        }
+
+        @Override
+        public String toString() {
+            return "Copy[target=" + target + ", field=" + field + ", from=" + from + ", context=" + context + ", rename=" + rename + ", newName=" + newName + "]";
+        }
     }
 
     private JavaSource(String source) {
@@ -71,7 +137,7 @@ public final class JavaSource {
     /** ファイル（UTF-8）を解析する。 */
     public static JavaSource parse(Path file) {
         try {
-            return new JavaSource(Files.readString(file, StandardCharsets.UTF_8));
+            return new JavaSource(Compat.readString(file, StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -173,7 +239,7 @@ public final class JavaSource {
 
     /** すべてのフィールド宣言。 */
     public List<FieldEdit> fields() {
-        return List.copyOf(fieldEdits);
+        return Compat.copyOf(fieldEdits);
     }
 
     /** 指定した名前を宣言しているフィールド宣言。 */
@@ -340,25 +406,29 @@ public final class JavaSource {
         int rbrace = type.getStop().getTokenIndex();
         List<ParserRuleContext> members = new ArrayList<>();
         ParserRuleContext body = type;
-        if (type instanceof JavaParser.ClassDeclarationContext c) {
+        if (type instanceof JavaParser.ClassDeclarationContext) {
+            JavaParser.ClassDeclarationContext c = (JavaParser.ClassDeclarationContext) type;
             body = c.classBody();
-        } else if (type instanceof JavaParser.InterfaceDeclarationContext c) {
+        } else if (type instanceof JavaParser.InterfaceDeclarationContext) {
+            JavaParser.InterfaceDeclarationContext c = (JavaParser.InterfaceDeclarationContext) type;
             body = c.interfaceBody();
-        } else if (type instanceof JavaParser.RecordDeclarationContext c) {
+        } else if (type instanceof JavaParser.RecordDeclarationContext) {
+            JavaParser.RecordDeclarationContext c = (JavaParser.RecordDeclarationContext) type;
             body = c.recordBody();
         }
         for (ParseTree child : body.children) {
-            if (lbrace < 0 && child instanceof org.antlr.v4.runtime.tree.TerminalNode t && t.getText().equals("{")) {
-                lbrace = t.getSymbol().getTokenIndex();
-            } else if (lbrace >= 0 && child instanceof ParserRuleContext p
-                    && !(p instanceof JavaParser.EnumConstantsContext)
-                    && !(p instanceof JavaParser.EnumBodyDeclarationsContext)) {
-                members.add(p);
+            if (lbrace < 0 && child instanceof org.antlr.v4.runtime.tree.TerminalNode && ((org.antlr.v4.runtime.tree.TerminalNode) child).getText().equals("{")) {
+                lbrace = ((org.antlr.v4.runtime.tree.TerminalNode) child).getSymbol().getTokenIndex();
+            } else if (lbrace >= 0 && child instanceof ParserRuleContext
+                    && !(((ParserRuleContext) child) instanceof JavaParser.EnumConstantsContext)
+                    && !(((ParserRuleContext) child) instanceof JavaParser.EnumBodyDeclarationsContext)) {
+                members.add((ParserRuleContext) child);
             }
         }
         int open = lbrace;
         boolean openIsBrace = true;
-        if (type instanceof JavaParser.EnumDeclarationContext e) {
+        if (type instanceof JavaParser.EnumDeclarationContext) {
+            JavaParser.EnumDeclarationContext e = (JavaParser.EnumDeclarationContext) type;
             if (e.enumBodyDeclarations() != null) {
                 members.addAll(e.enumBodyDeclarations().classBodyDeclaration());
                 open = e.enumBodyDeclarations().getStart().getTokenIndex();
@@ -403,7 +473,7 @@ public final class JavaSource {
         for (Copy c : list) {
             String code = Declarations.snippet(c.from(), c.context(), c.rename(), c.newName(), indent, unit, nl);
             if (c.field()) {
-                if (fields.isEmpty() && !afterField && !openIsBrace) {
+                if (fields.length() == 0 && !afterField && !openIsBrace) {
                     fields.append(nl);
                 }
                 fields.append(nl).append(indent).append(code);
@@ -411,7 +481,7 @@ public final class JavaSource {
                 methods.append(nl).append(nl).append(indent).append(code);
             }
         }
-        if (methodAnchor == open && openIsBrace && fields.isEmpty() && !methods.isEmpty()) {
+        if (methodAnchor == open && openIsBrace && fields.length() == 0 && methods.length() > 0) {
             methods.delete(0, nl.length()); // { の直後に入る最初のメソッドの前は、あけない
         }
         if (fieldAnchor == methodAnchor) {
@@ -461,16 +531,20 @@ public final class JavaSource {
 
     static String enclosingClassName(ParserRuleContext context) {
         for (ParserRuleContext p = context.getParent(); p != null; p = p.getParent()) {
-            if (p instanceof JavaParser.ClassDeclarationContext c) {
+            if (p instanceof JavaParser.ClassDeclarationContext) {
+                JavaParser.ClassDeclarationContext c = (JavaParser.ClassDeclarationContext) p;
                 return c.identifier().getText();
             }
-            if (p instanceof JavaParser.InterfaceDeclarationContext c) {
+            if (p instanceof JavaParser.InterfaceDeclarationContext) {
+                JavaParser.InterfaceDeclarationContext c = (JavaParser.InterfaceDeclarationContext) p;
                 return c.identifier().getText();
             }
-            if (p instanceof JavaParser.EnumDeclarationContext c) {
+            if (p instanceof JavaParser.EnumDeclarationContext) {
+                JavaParser.EnumDeclarationContext c = (JavaParser.EnumDeclarationContext) p;
                 return c.identifier().getText();
             }
-            if (p instanceof JavaParser.RecordDeclarationContext c) {
+            if (p instanceof JavaParser.RecordDeclarationContext) {
+                JavaParser.RecordDeclarationContext c = (JavaParser.RecordDeclarationContext) p;
                 return c.identifier().getText();
             }
         }
@@ -487,7 +561,45 @@ public final class JavaSource {
         return result;
     }
 
-    private record Parsed(CommonTokenStream tokens, JavaParser.CompilationunitContext tree) {
+    private static final class Parsed {
+        private final CommonTokenStream tokens;
+        private final JavaParser.CompilationunitContext tree;
+
+        Parsed(CommonTokenStream tokens, JavaParser.CompilationunitContext tree) {
+            this.tokens = tokens;
+            this.tree = tree;
+        }
+
+        public CommonTokenStream tokens() {
+            return tokens;
+        }
+
+        public JavaParser.CompilationunitContext tree() {
+            return tree;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Parsed)) {
+                return false;
+            }
+            Parsed other = (Parsed) o;
+            return java.util.Objects.equals(tokens, other.tokens)
+                    && java.util.Objects.equals(tree, other.tree);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(tokens, tree);
+        }
+
+        @Override
+        public String toString() {
+            return "Parsed[tokens=" + tokens + ", tree=" + tree + "]";
+        }
     }
 
     private static Parsed parseText(String source) {

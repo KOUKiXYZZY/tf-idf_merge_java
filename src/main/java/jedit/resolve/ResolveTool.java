@@ -1,5 +1,6 @@
 package jedit.resolve;
 
+import jedit.Compat;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -23,7 +24,7 @@ import jedit.symbols.SymbolDb;
  * --calls を付けると、呼び出し 1 つごとに結果を表示する。--unresolved なら、解決できなかったものだけ。
  */
 public final class ResolveTool {
-    private static final PrintStream OUT = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+    private static final PrintStream OUT = Compat.utf8(System.out);
 
     public static void main(String[] args) throws IOException {
         if (args.length < 2) {
@@ -39,7 +40,7 @@ public final class ResolveTool {
             } else if (args[i].equals("--unresolved")) {
                 showUnresolved = true;
             } else {
-                files.addAll(javaFiles(Path.of(args[i])));
+                files.addAll(javaFiles(java.nio.file.Paths.get(args[i])));
             }
         }
         int total = 0;
@@ -48,7 +49,7 @@ public final class ResolveTool {
         Map<String, Integer> reasons = new TreeMap<>();
         Map<String, Integer> origins = new LinkedHashMap<>();
         long start = System.nanoTime();
-        try (SymbolDb db = SymbolDb.open(Path.of(args[0]))) {
+        try (SymbolDb db = SymbolDb.open(java.nio.file.Paths.get(args[0]))) {
             TypeResolver resolver = new TypeResolver(db);
             for (Path file : files) {
                 JavaSource source;
@@ -92,10 +93,10 @@ public final class ResolveTool {
 
     static List<Path> javaFiles(Path path) throws IOException {
         if (!Files.isDirectory(path)) {
-            return List.of(path);
+            return Compat.listOf(path);
         }
         try (Stream<Path> walk = Files.walk(path)) {
-            return walk.filter(p -> p.toString().endsWith(".java") && Files.isRegularFile(p)).toList();
+            return walk.filter(p -> p.toString().endsWith(".java") && Files.isRegularFile(p)).collect(java.util.stream.Collectors.toList());
         }
     }
 }

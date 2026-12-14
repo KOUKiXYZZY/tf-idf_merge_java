@@ -25,7 +25,7 @@ public final class CallEdit {
         this.nameToken = nameToken;
         this.name = name;
         this.creation = creation;
-        this.expressions = args.expressionList() == null ? List.of() : args.expressionList().expression();
+        this.expressions = args.expressionList() == null ? Compat.listOf() : args.expressionList().expression();
         this.arguments = new CommaList(source.tokens, args.getStart().getTokenIndex(), expressions);
     }
 
@@ -46,7 +46,7 @@ public final class CallEdit {
 
     /** 書き換え前の実引数のノード（書かれた順）。引数がなければ空。読むだけでなく、置き換えにも使える。 */
     public List<Node> arguments() {
-        return expressions.stream().map(e -> source.node(e)).toList();
+        return expressions.stream().map(e -> source.node(e)).collect(java.util.stream.Collectors.toList());
     }
 
     /** この呼び出しを囲んでいるクラス（インターフェース、enum、record）の名前。なければ空文字列。 */

@@ -1,5 +1,6 @@
 package jedit.resolve;
 
+import jedit.Compat;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
@@ -50,10 +51,69 @@ import jedit.symbols.TypePrinter;
  * 引数: <シンボル表のファイル> [--cp <クラスパス>] [--show <件数>] <.java またはフォルダ>...
  */
 public final class JavacCheck {
-    private static final PrintStream OUT = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+    private static final PrintStream OUT = Compat.utf8(System.out);
 
     /** javac が答えた呼び出し 1 つ。 */
-    private record Answer(String owner, String name, List<String> params, String returnType, String exprType) {
+    private static final class Answer {
+        private final String owner;
+        private final String name;
+        private final List<String> params;
+        private final String returnType;
+        private final String exprType;
+
+        Answer(String owner, String name, List<String> params, String returnType, String exprType) {
+            this.owner = owner;
+            this.name = name;
+            this.params = params;
+            this.returnType = returnType;
+            this.exprType = exprType;
+        }
+
+        public String owner() {
+            return owner;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public List<String> params() {
+            return params;
+        }
+
+        public String returnType() {
+            return returnType;
+        }
+
+        public String exprType() {
+            return exprType;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Answer)) {
+                return false;
+            }
+            Answer other = (Answer) o;
+            return java.util.Objects.equals(owner, other.owner)
+                    && java.util.Objects.equals(name, other.name)
+                    && java.util.Objects.equals(params, other.params)
+                    && java.util.Objects.equals(returnType, other.returnType)
+                    && java.util.Objects.equals(exprType, other.exprType);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(owner, name, params, returnType, exprType);
+        }
+
+        @Override
+        public String toString() {
+            return "Answer[owner=" + owner + ", name=" + name + ", params=" + params + ", returnType=" + returnType + ", exprType=" + exprType + "]";
+        }
     }
 
     public static void main(String[] args) throws IOException {
@@ -66,14 +126,14 @@ public final class JavacCheck {
             } else if (args[i].equals("--show")) {
                 show = Integer.parseInt(args[++i]);
             } else {
-                files.addAll(ResolveTool.javaFiles(Path.of(args[i])));
+                files.addAll(ResolveTool.javaFiles(java.nio.file.Paths.get(args[i])));
             }
         }
 
         Map<Path, String> texts = new HashMap<>();
         List<JavaFileObject> units = new ArrayList<>();
         for (Path file : files) {
-            String text = Files.readString(file, StandardCharsets.UTF_8);
+            String text = Compat.readString(file, StandardCharsets.UTF_8);
             texts.put(file.toAbsolutePath().normalize(), text);
             units.add(new SimpleJavaFileObject(file.toAbsolutePath().normalize().toUri(),
                     JavaFileObject.Kind.SOURCE) {
@@ -86,9 +146,9 @@ public final class JavacCheck {
 
         // javac に解かせる
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
-        List<String> options = new ArrayList<>(List.of("-proc:none", "-Xlint:none", "-nowarn"));
+        List<String> options = new ArrayList<>(Compat.listOf("-proc:none", "-Xlint:none", "-nowarn"));
         if (!classpath.isEmpty()) {
-            options.addAll(List.of("-cp", expand(classpath)));
+            options.addAll(Compat.listOf("-cp", expand(classpath)));
         }
         int[] errors = {0};
         JavacTask task = (JavacTask) compiler.getTask(null, null, d -> {
@@ -124,11 +184,11 @@ public final class JavacCheck {
 
                 private void put(String key, com.sun.source.tree.Tree node) {
                     Element element = treeUtil.getElement(getCurrentPath());
-                    if (element instanceof ExecutableElement method
-                            && method.getEnclosingElement() instanceof TypeElement owner) {
+                    if (element instanceof ExecutableElement
+                            && ((ExecutableElement) element).getEnclosingElement() instanceof TypeElement) {
                         List<String> params = new ArrayList<>();
-                        boolean broken = hasError(method.getReturnType());
-                        for (VariableElement p : method.getParameters()) {
+                        boolean broken = hasError(((ExecutableElement) element).getReturnType());
+                        for (VariableElement p : ((ExecutableElement) element).getParameters()) {
                             params.add(TypePrinter.print(p.asType()));
                             broken |= hasError(p.asType());
                         }
@@ -136,9 +196,9 @@ public final class JavacCheck {
                         if (broken || type == null || hasError(type)) {
                             return; // javac 自身が型を解決できていない（jar が足りないなど）。比べられない
                         }
-                        answers.put(key, new Answer(owner.getQualifiedName().toString(),
-                                method.getSimpleName().toString(), params,
-                                TypePrinter.print(method.getReturnType()), type == null ? null : TypePrinter.print(type)));
+                        answers.put(key, new Answer(((TypeElement) ((ExecutableElement) element).getEnclosingElement()).getQualifiedName().toString(),
+                                ((ExecutableElement) element).getSimpleName().toString(), params,
+                                TypePrinter.print(((ExecutableElement) element).getReturnType()), type == null ? null : TypePrinter.print(type)));
                     }
                 }
             }.scan(unit, null);
@@ -154,13 +214,13 @@ public final class JavacCheck {
         int typeMismatch = 0;
         Map<String, Integer> reasons = new TreeMap<>();
         List<String> report = new ArrayList<>();
-        try (SymbolDb db = SymbolDb.open(Path.of(args[0]))) {
+        try (SymbolDb db = SymbolDb.open(java.nio.file.Paths.get(args[0]))) {
             TypeResolver resolver = new TypeResolver(db);
             for (Path file : files) {
                 Path key = file.toAbsolutePath().normalize();
                 JavaSource source = JavaSource.parse(texts.get(key));
                 Resolution r = resolver.resolve(source);
-                Map<String, Answer> answers = javacAnswers.getOrDefault(key, Map.of());
+                Map<String, Answer> answers = javacAnswers.getOrDefault(key, Compat.mapOf());
                 List<CallEdit> calls = new ArrayList<>(source.calls());
                 calls.addAll(source.creations());
                 for (CallEdit call : calls) {
@@ -217,7 +277,8 @@ public final class JavacCheck {
     /** javac が解決できなかった型（エラー型）を含むか。 */
     private static boolean hasError(TypeMirror type) {
         switch (type.getKind()) {
-            case ERROR, OTHER:
+            case ERROR:
+            case OTHER:
                 return true;
             case DECLARED:
                 for (TypeMirror arg : ((javax.lang.model.type.DeclaredType) type).getTypeArguments()) {
@@ -241,19 +302,23 @@ public final class JavacCheck {
     /** 呼び出しの位置。javac 側と同じ決め方: メソッド名の直後の文字位置、new では型名の先頭の文字位置。 */
     private static String positionKey(CallEdit call) {
         ParserRuleContext ctx = call.context();
-        if (ctx instanceof JavaParser.MethodCallContext m) {
+        if (ctx instanceof JavaParser.MethodCallContext) {
+            JavaParser.MethodCallContext m = (JavaParser.MethodCallContext) ctx;
             ParserRuleContext id = m.identifier();
             int end = id != null ? id.getStop().getStopIndex()
                     : (m.THIS() != null ? m.THIS() : m.SUPER()).getSymbol().getStopIndex();
             return "M" + (end + 1);
         }
-        if (ctx instanceof JavaParser.SuperSuffixContext s) {
+        if (ctx instanceof JavaParser.SuperSuffixContext) {
+            JavaParser.SuperSuffixContext s = (JavaParser.SuperSuffixContext) ctx;
             return "M" + (s.identifier().getStop().getStopIndex() + 1);
         }
-        if (ctx instanceof JavaParser.ExplicitGenericInvocationSuffixContext s) {
+        if (ctx instanceof JavaParser.ExplicitGenericInvocationSuffixContext) {
+            JavaParser.ExplicitGenericInvocationSuffixContext s = (JavaParser.ExplicitGenericInvocationSuffixContext) ctx;
             return "M" + (s.identifier().getStop().getStopIndex() + 1);
         }
-        if (ctx instanceof JavaParser.CreatorContext c) {
+        if (ctx instanceof JavaParser.CreatorContext) {
+            JavaParser.CreatorContext c = (JavaParser.CreatorContext) ctx;
             return "N" + c.createdName().getStart().getStartIndex();
         }
         return "N" + ((JavaParser.InnerCreatorContext) ctx).identifier().getStart().getStartIndex();
@@ -264,8 +329,8 @@ public final class JavacCheck {
         List<String> parts = new ArrayList<>();
         for (String part : classpath.split(File.pathSeparator)) {
             parts.add(part);
-            if (Files.isDirectory(Path.of(part))) {
-                try (var list = Files.walk(Path.of(part))) {
+            if (Files.isDirectory(java.nio.file.Paths.get(part))) {
+                try (java.util.stream.Stream<Path> list = Files.walk(java.nio.file.Paths.get(part))) {
                     parts.addAll(list.filter(p -> p.toString().endsWith(".jar")).map(Path::toString)
                             .collect(Collectors.toList()));
                 }

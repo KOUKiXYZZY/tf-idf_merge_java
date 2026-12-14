@@ -1,5 +1,6 @@
 package jedit.resolve;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -142,12 +143,13 @@ final class Overloads {
     }
 
     private static JavaType component(JavaType type) {
-        return type instanceof ArrayType a ? a.component() : JavaType.UNKNOWN;
+        return type instanceof ArrayType ? ((ArrayType) type).component() : JavaType.UNKNOWN;
     }
 
     private Fit fit(JavaType arg, JavaType param, JavaType substitutedParam, int phase,
                     Map<String, JavaType> scopeBounds) {
-        if (arg instanceof Lambda lambda) {
+        if (arg instanceof Lambda) {
+            Lambda lambda = (Lambda) arg;
             return lambdaFit(lambda, substitutedParam.erasure(scopeBounds));
         }
         if (arg instanceof JavaType.Unknown || arg instanceof JavaType.TypeRef || arg instanceof JavaType.PackageRef) {
@@ -158,13 +160,16 @@ final class Overloads {
         }
         JavaType a = arg.upperBound().erasure(scopeBounds);
         Fit fit;
-        if (a instanceof Primitive pa) {
-            if (param instanceof Primitive pp) {
+        if (a instanceof Primitive) {
+            Primitive pa = (Primitive) a;
+            if (param instanceof Primitive) {
+                Primitive pp = (Primitive) param;
                 fit = Members.widens(pa.name(), pp.name()) ? Fit.YES : Fit.NO;
             } else {
                 fit = phase >= 2 ? members.subtype(Members.box(a), param) : Fit.NO;
             }
-        } else if (param instanceof Primitive pp) {
+        } else if (param instanceof Primitive) {
+            Primitive pp = (Primitive) param;
             Primitive unboxed = Members.unbox(a);
             fit = phase >= 2 && unboxed != null && Members.widens(unboxed.name(), pp.name()) ? Fit.YES : Fit.NO;
         } else {
@@ -178,9 +183,10 @@ final class Overloads {
         if (param instanceof JavaType.Unknown) {
             return Fit.MAYBE;
         }
-        if (!(param instanceof ClassType c)) {
+        if (!(param instanceof ClassType)) {
             return Fit.NO;
         }
+        ClassType c = (ClassType) param;
         TypeInfo info = members.db().type(c.fqn());
         if (info == null) {
             return Fit.MAYBE;
@@ -286,7 +292,8 @@ final class Overloads {
         if (type instanceof TypeVar) {
             return type.substitute(solution);
         }
-        if (type instanceof ArrayType a) {
+        if (type instanceof ArrayType) {
+            ArrayType a = (ArrayType) type;
             return new ArrayType(substituteForTarget(a.component(), solution, firm));
         }
         return type.substitute(firm);
@@ -298,19 +305,19 @@ final class Overloads {
             return;
         }
         arg = arg.upperBound();
-        if (param instanceof TypeVar v && bounds.containsKey(v.name())) {
-            bounds.get(v.name()).lower.add(Members.box(arg));
-        } else if (param instanceof ArrayType pa && arg instanceof ArrayType aa) {
-            if (!(aa.component() instanceof Primitive)) {
-                constrain(pa.component(), aa.component(), bounds);
+        if (param instanceof TypeVar && bounds.containsKey(((TypeVar) param).name())) {
+            bounds.get(((TypeVar) param).name()).lower.add(Members.box(arg));
+        } else if (param instanceof ArrayType && arg instanceof ArrayType) {
+            if (!(((ArrayType) arg).component() instanceof Primitive)) {
+                constrain(((ArrayType) param).component(), ((ArrayType) arg).component(), bounds);
             }
-        } else if (param instanceof ClassType pc && !pc.args().isEmpty()) {
-            ClassType seen = members.asSuper(arg, pc.fqn());
-            if (seen == null || seen.args().size() != pc.args().size()) {
+        } else if (param instanceof ClassType && !((ClassType) param).args().isEmpty()) {
+            ClassType seen = members.asSuper(arg, ((ClassType) param).fqn());
+            if (seen == null || seen.args().size() != ((ClassType) param).args().size()) {
                 return;
             }
-            for (int i = 0; i < pc.args().size(); i++) {
-                constrainArgument(pc.args().get(i), seen.args().get(i), bounds);
+            for (int i = 0; i < ((ClassType) param).args().size(); i++) {
+                constrainArgument(((ClassType) param).args().get(i), seen.args().get(i), bounds);
             }
         }
     }
@@ -320,35 +327,37 @@ final class Overloads {
         if (a instanceof JavaType.Unknown) {
             return;
         }
-        if (p instanceof Wildcard pw) {
+        if (p instanceof Wildcard) {
+            Wildcard pw = (Wildcard) p;
             if (pw.bound() == null) {
                 return;
             }
             if (pw.kind().equals("extends")) {
                 JavaType upper = a.upperBound();
-                if (pw.bound() instanceof TypeVar v && bounds.containsKey(v.name())) {
-                    bounds.get(v.name()).lower.add(upper);
+                if (pw.bound() instanceof TypeVar && bounds.containsKey(((TypeVar) pw.bound()).name())) {
+                    bounds.get(((TypeVar) pw.bound()).name()).lower.add(upper);
                 } else {
                     constrain(pw.bound(), upper, bounds);
                 }
-            } else if (pw.bound() instanceof TypeVar v && bounds.containsKey(v.name())) {
-                if (a instanceof Wildcard aw) {
+            } else if (pw.bound() instanceof TypeVar && bounds.containsKey(((TypeVar) pw.bound()).name())) {
+                if (a instanceof Wildcard) {
+                    Wildcard aw = (Wildcard) a;
                     if (aw.kind().equals("super")) {
-                        bounds.get(v.name()).upper.add(aw.bound());
+                        bounds.get(((TypeVar) pw.bound()).name()).upper.add(aw.bound());
                     }
                 } else {
-                    bounds.get(v.name()).upper.add(a);
+                    bounds.get(((TypeVar) pw.bound()).name()).upper.add(a);
                 }
             }
-        } else if (p instanceof TypeVar v && bounds.containsKey(v.name())) {
-            bounds.get(v.name()).equal.add(a.upperBound());
-        } else if (p instanceof ClassType pc && a instanceof ClassType ac && pc.fqn().equals(ac.fqn())
-                && pc.args().size() == ac.args().size()) {
-            for (int i = 0; i < pc.args().size(); i++) {
-                constrainArgument(pc.args().get(i), ac.args().get(i), bounds);
+        } else if (p instanceof TypeVar && bounds.containsKey(((TypeVar) p).name())) {
+            bounds.get(((TypeVar) p).name()).equal.add(a.upperBound());
+        } else if (p instanceof ClassType && a instanceof ClassType && ((ClassType) p).fqn().equals(((ClassType) a).fqn())
+                && ((ClassType) p).args().size() == ((ClassType) a).args().size()) {
+            for (int i = 0; i < ((ClassType) p).args().size(); i++) {
+                constrainArgument(((ClassType) p).args().get(i), ((ClassType) a).args().get(i), bounds);
             }
-        } else if (p instanceof ArrayType pa && a instanceof ArrayType aa) {
-            constrainArgument(pa.component(), aa.component(), bounds);
+        } else if (p instanceof ArrayType && a instanceof ArrayType) {
+            constrainArgument(((ArrayType) p).component(), ((ArrayType) a).component(), bounds);
         }
     }
 
@@ -364,12 +373,12 @@ final class Overloads {
             for (JavaType top : distinct) {
                 boolean aboveAll = true;
                 for (JavaType other : distinct) {
-                    if (members.subtype(other.erasure(Map.of()), top.erasure(Map.of())) != Fit.YES) {
+                    if (members.subtype(other.erasure(Compat.mapOf()), top.erasure(Compat.mapOf())) != Fit.YES) {
                         aboveAll = false;
                         break;
                     }
                 }
-                if (aboveAll && top instanceof ClassType c && c.args().isEmpty()) {
+                if (aboveAll && top instanceof ClassType && ((ClassType) top).args().isEmpty()) {
                     return top;
                 }
             }
@@ -380,21 +389,23 @@ final class Overloads {
 
     /** 決まらなかったメソッドの型変数（名前の末尾が #）を不明にする。 */
     static JavaType dropMethodVars(JavaType type) {
-        if (type instanceof TypeVar v) {
+        if (type instanceof TypeVar) {
+            TypeVar v = (TypeVar) type;
             return v.name().endsWith("#") ? JavaType.UNKNOWN : type;
         }
-        if (type instanceof ClassType c && !c.args().isEmpty()) {
+        if (type instanceof ClassType && !((ClassType) type).args().isEmpty()) {
             List<JavaType> args = new ArrayList<>();
-            for (JavaType a : c.args()) {
+            for (JavaType a : ((ClassType) type).args()) {
                 args.add(dropMethodVars(a));
             }
-            return new ClassType(c.fqn(), args);
+            return new ClassType(((ClassType) type).fqn(), args);
         }
-        if (type instanceof ArrayType a) {
+        if (type instanceof ArrayType) {
+            ArrayType a = (ArrayType) type;
             return new ArrayType(dropMethodVars(a.component()));
         }
-        if (type instanceof Wildcard w && w.bound() != null) {
-            return new Wildcard(w.kind(), dropMethodVars(w.bound()));
+        if (type instanceof Wildcard && ((Wildcard) type).bound() != null) {
+            return new Wildcard(((Wildcard) type).kind(), dropMethodVars(((Wildcard) type).bound()));
         }
         return type;
     }

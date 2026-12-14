@@ -1,5 +1,6 @@
 package jedit.symbols;
 
+import jedit.Compat;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -20,7 +21,6 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
-import javax.lang.model.element.ModuleElement;
 import javax.lang.model.element.NestingKind;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.element.TypeParameterElement;
@@ -33,7 +33,6 @@ import javax.tools.JavaFileObject;
 import javax.tools.SimpleJavaFileObject;
 import javax.tools.ToolProvider;
 
-import com.sun.source.util.JavacTask;
 
 /**
  * JDK と jar の宣言を、javac の宣言読み取り API（クラスファイルから読む）でシンボル表に入れる。
@@ -53,15 +52,48 @@ final class ElementsIndexer {
         if (db.upToDate(key, fingerprint)) {
             return;
         }
-        Elements elements = elements(List.of("--add-modules", "ALL-SYSTEM"));
         ElementsIndexer indexer = new ElementsIndexer(db);
         db.begin();
         db.deleteOrigin("JDK");
+        if (hasModules()) {
+            indexModules(indexer);
+        } else {
+            indexRtJar(indexer);
+        }
+        db.markIndexed(key, "JDK", fingerprint);
+        db.commit();
+    }
+
+    /** Java 9 以降か（jrt: のファイルシステムがあるか）。 */
+    private static boolean hasModules() {
+        try {
+            FileSystems.getFileSystem(URI.create("jrt:/"));
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    /**
+     * Java 9 以降: モジュールごとにクラスを拾う。
+     * モジュールの API（Elements.getModuleElement など）は Java 8 にないので、リフレクションで呼ぶ。
+     */
+    private static void indexModules(ElementsIndexer indexer) {
+        Elements elements = elements(Compat.listOf("--add-modules", "ALL-SYSTEM"));
+        java.lang.reflect.Method getModule;
+        java.lang.reflect.Method getType;
+        try {
+            getModule = Elements.class.getMethod("getModuleElement", CharSequence.class);
+            getType = Elements.class.getMethod("getTypeElement",
+                    Class.forName("javax.lang.model.element.ModuleElement"), CharSequence.class);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
         FileSystem jrt = FileSystems.getFileSystem(URI.create("jrt:/"));
         try (Stream<Path> modules = Files.list(jrt.getPath("/modules"))) {
-            for (Path module : modules.toList()) {
+            for (Path module : modules.collect(Collectors.toList())) {
                 String moduleName = module.getFileName().toString();
-                ModuleElement moduleElement = elements.getModuleElement(moduleName);
+                Object moduleElement = call(getModule, elements, moduleName);
                 if (moduleElement == null) {
                     continue;
                 }
@@ -70,17 +102,58 @@ final class ElementsIndexer {
                     names = walk.map(p -> module.relativize(p).toString())
                             .filter(ElementsIndexer::isTopLevelClassFile)
                             .map(ElementsIndexer::className)
-                            .toList();
+                            .collect(Collectors.toList());
                 }
                 for (String name : names) {
-                    indexer.addTopLevel(() -> elements.getTypeElement(moduleElement, name), "JDK", moduleName);
+                    indexer.addTopLevel(() -> (TypeElement) call(getType, elements, moduleElement, name), "JDK", moduleName);
                 }
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
-        db.markIndexed(key, "JDK", fingerprint);
-        db.commit();
+    }
+
+    /** Java 8: lib/rt.jar のクラスを拾う。 */
+    private static void indexRtJar(ElementsIndexer indexer) {
+        Path rt = java.nio.file.Paths.get(System.getProperty("java.home"), "lib", "rt.jar");
+        if (!Files.isRegularFile(rt)) {
+            throw new IllegalStateException("rt.jar not found: " + rt);
+        }
+        Elements elements = elements(Compat.<String>listOf());
+        for (String name : classNames(rt)) {
+            indexer.addTopLevel(() -> elements.getTypeElement(name), "JDK", "rt.jar");
+        }
+    }
+
+    private static Object call(java.lang.reflect.Method method, Object target, Object... args) {
+        try {
+            return method.invoke(target, args);
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            if (e.getCause() instanceof RuntimeException) {
+                throw (RuntimeException) e.getCause();
+            }
+            throw new IllegalStateException(e.getCause());
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** jar の中の、トップレベルのクラスの名前。 */
+    private static List<String> classNames(Path jar) {
+        List<String> names = new ArrayList<>();
+        try (ZipFile zip = new ZipFile(jar.toFile())) {
+            java.util.Enumeration<? extends ZipEntry> entries = zip.entries();
+            while (entries.hasMoreElements()) {
+                ZipEntry entry = entries.nextElement();
+                String name = entry.getName();
+                if (!entry.isDirectory() && !name.startsWith("META-INF/") && isTopLevelClassFile(name)) {
+                    names.add(className(name));
+                }
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return names;
     }
 
     static void indexJars(SymbolDb db, List<Path> jars) {
@@ -95,25 +168,13 @@ final class ElementsIndexer {
         }
         String classpath = jars.stream().map(p -> p.toAbsolutePath().toString())
                 .collect(Collectors.joining(File.pathSeparator));
-        Elements elements = elements(List.of("-cp", classpath));
+        Elements elements = elements(Compat.listOf("-cp", classpath));
         ElementsIndexer indexer = new ElementsIndexer(db);
         db.begin();
         for (Path jar : changed) {
             String origin = originPath(jar);
             db.deleteOriginPath(origin);
-            List<String> names = new ArrayList<>();
-            try (ZipFile zip = new ZipFile(jar.toFile())) {
-                var entries = zip.entries();
-                while (entries.hasMoreElements()) {
-                    ZipEntry entry = entries.nextElement();
-                    String name = entry.getName();
-                    if (!entry.isDirectory() && !name.startsWith("META-INF/") && isTopLevelClassFile(name)) {
-                        names.add(className(name));
-                    }
-                }
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
+            List<String> names = classNames(jar);
             for (String name : names) {
                 indexer.addTopLevel(() -> elements.getTypeElement(name), "JAR", origin);
             }
@@ -156,15 +217,18 @@ final class ElementsIndexer {
                 return "class Dummy {}";
             }
         };
-        List<String> options = new ArrayList<>(List.of("-proc:none"));
+        List<String> options = new ArrayList<>(Compat.listOf("-proc:none"));
         options.addAll(extraOptions);
-        JavacTask task = (JavacTask) compiler.getTask(null, null, diagnostic -> { }, options, null, List.of(dummy));
+        JavaCompiler.CompilationTask task = compiler.getTask(null, null, diagnostic -> { }, options, null, Compat.listOf(dummy));
+        // com.sun.source.util.JavacTask の analyze() と getElements() を呼ぶ。
+        // JDK 8 ではこのクラスが tools.jar にあり、コンパイル時のクラスパスにないので、リフレクションで呼ぶ。
         try {
-            task.analyze();
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            Class<?> javacTask = Class.forName("com.sun.source.util.JavacTask", true, task.getClass().getClassLoader());
+            call(javacTask.getMethod("analyze"), task);
+            return (Elements) call(javacTask.getMethod("getElements"), task);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
         }
-        return task.getElements();
     }
 
     private interface Lookup {
@@ -193,15 +257,24 @@ final class ElementsIndexer {
         }
         String simpleName = element.getSimpleName().toString();
         Element enclosing = element.getEnclosingElement();
-        String outer = enclosing instanceof TypeElement outerType ? outerType.getQualifiedName().toString() : null;
+        String outer = enclosing instanceof TypeElement ? ((TypeElement) enclosing).getQualifiedName().toString() : null;
         String packageName = packageOf(element);
-        String kind = switch (element.getKind()) {
-            case INTERFACE -> "INTERFACE";
-            case ENUM -> "ENUM";
-            case RECORD -> "RECORD";
-            case ANNOTATION_TYPE -> "ANNOTATION";
-            default -> "CLASS";
-        };
+        // RECORD は Java 16 からの定数なので、名前で比べる（Java 8 でもコンパイルできるように）
+        String kindName = element.getKind().name();
+        String kind;
+        switch (kindName) {
+            case "INTERFACE":
+            case "ENUM":
+            case "RECORD":
+                kind = kindName;
+                break;
+            case "ANNOTATION_TYPE":
+                kind = "ANNOTATION";
+                break;
+            default:
+                kind = "CLASS";
+                break;
+        }
         List<String> typeParams = new ArrayList<>();
         for (TypeParameterElement p : element.getTypeParameters()) {
             typeParams.add(TypePrinter.printTypeParameter(p));
@@ -227,8 +300,9 @@ final class ElementsIndexer {
             if (memberMods.contains(Modifier.PRIVATE)) {
                 continue;
             }
-            switch (member.getKind()) {
-                case METHOD, CONSTRUCTOR -> {
+            switch (member.getKind().name()) {
+                case "METHOD":
+                case "CONSTRUCTOR": {
                     ExecutableElement executable = (ExecutableElement) member;
                     boolean constructor = member.getKind() == ElementKind.CONSTRUCTOR;
                     List<String> params = new ArrayList<>();
@@ -244,21 +318,29 @@ final class ElementsIndexer {
                             constructor ? null : TypePrinter.print(executable.getReturnType()), methodTypeParams,
                             access(memberMods), memberMods.contains(Modifier.STATIC),
                             memberMods.contains(Modifier.ABSTRACT), executable.isVarArgs(), 0));
+                    break;
                 }
-                case FIELD, ENUM_CONSTANT -> db.insertField(id, new FieldInfo(fqn,
-                        member.getKind() == ElementKind.ENUM_CONSTANT ? "ENUM_CONSTANT" : "FIELD",
-                        member.getSimpleName().toString(), TypePrinter.print(member.asType()), access(memberMods),
-                        memberMods.contains(Modifier.STATIC), memberMods.contains(Modifier.FINAL), 0));
-                case CLASS, INTERFACE, ENUM, RECORD, ANNOTATION_TYPE -> {
+                case "FIELD":
+                case "ENUM_CONSTANT":
+                    db.insertField(id, new FieldInfo(fqn,
+                            member.getKind() == ElementKind.ENUM_CONSTANT ? "ENUM_CONSTANT" : "FIELD",
+                            member.getSimpleName().toString(), TypePrinter.print(member.asType()), access(memberMods),
+                            memberMods.contains(Modifier.STATIC), memberMods.contains(Modifier.FINAL), 0));
+                    break;
+                case "CLASS":
+                case "INTERFACE":
+                case "ENUM":
+                case "RECORD":
+                case "ANNOTATION_TYPE":
                     try {
                         addType((TypeElement) member, origin, originPath);
                     } catch (RuntimeException e) {
                         skipped++;
                     }
-                }
-                default -> {
+                    break;
+                default:
                     // 初期化ブロックなどは入れない
-                }
+                    break;
             }
         }
     }
@@ -268,7 +350,7 @@ final class ElementsIndexer {
         while (e != null && e.getKind() != ElementKind.PACKAGE) {
             e = e.getEnclosingElement();
         }
-        return e instanceof javax.lang.model.element.PackageElement p ? p.getQualifiedName().toString() : "";
+        return e instanceof javax.lang.model.element.PackageElement ? ((javax.lang.model.element.PackageElement) e).getQualifiedName().toString() : "";
     }
 
     static String access(Set<Modifier> mods) {

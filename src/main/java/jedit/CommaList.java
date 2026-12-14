@@ -44,7 +44,7 @@ final class CommaList {
         if (index < 0 || index > size()) {
             throw new IndexOutOfBoundsException("index " + index + " (size " + size() + ")");
         }
-        String trimmed = code.strip();
+        String trimmed = Compat.strip(code);
         if (trimmed.isEmpty()) {
             throw new IllegalArgumentException("empty code");
         }

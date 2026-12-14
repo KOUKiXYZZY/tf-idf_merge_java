@@ -17,7 +17,52 @@ import org.antlr.v4.runtime.Token;
  * 範囲が部分的に重なる置換だけがエラーになる。
  */
 final class Rewriter {
-    private record Replace(int from, int to, String text) {
+    private static final class Replace {
+        private final int from;
+        private final int to;
+        private final String text;
+
+        Replace(int from, int to, String text) {
+            this.from = from;
+            this.to = to;
+            this.text = text;
+        }
+
+        public int from() {
+            return from;
+        }
+
+        public int to() {
+            return to;
+        }
+
+        public String text() {
+            return text;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Replace)) {
+                return false;
+            }
+            Replace other = (Replace) o;
+            return from == other.from
+                    && to == other.to
+                    && java.util.Objects.equals(text, other.text);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(from, to, text);
+        }
+
+        @Override
+        public String toString() {
+            return "Replace[from=" + from + ", to=" + to + ", text=" + text + "]";
+        }
     }
 
     private final CommonTokenStream tokens;

@@ -49,7 +49,8 @@ public final class MethodEdit {
 
         List<String> types = new ArrayList<>();
         for (ParserRuleContext p : params) {
-            if (p instanceof JavaParser.FormalParameterContext f) {
+            if (p instanceof JavaParser.FormalParameterContext) {
+                JavaParser.FormalParameterContext f = (JavaParser.FormalParameterContext) p;
                 StringBuilder type = new StringBuilder(f.typeType().getText());
                 for (ParseTree child : f.children) {
                     if (child.getText().equals("...")) {
@@ -87,7 +88,8 @@ public final class MethodEdit {
         String type = null;
         StringBuilder dims = new StringBuilder();
         for (ParseTree child : context.children) {
-            if (child instanceof JavaParser.TypeTypeOrVoidContext t) {
+            if (child instanceof JavaParser.TypeTypeOrVoidContext) {
+                JavaParser.TypeTypeOrVoidContext t = (JavaParser.TypeTypeOrVoidContext) child;
                 type = source.tokens.getText(t);
             } else if (type != null && child.getText().equals("[")) {
                 dims.append("[]"); // int[] f()[] のように、仮引数の後ろに書かれた配列の印
@@ -330,7 +332,7 @@ public final class MethodEdit {
             if (inner.indexOf('\n') < 0) {
                 // { と } が同じ行にある: } を新しい行に置く
                 sb.append(nl).append(base);
-                if (inner.isBlank() && rbrace > lbrace + 1) {
+                if (Compat.isBlank(inner) && rbrace > lbrace + 1) {
                     rw.delete(lbrace + 1, rbrace - 1);
                 }
             }
@@ -349,7 +351,7 @@ public final class MethodEdit {
                 }
             } else {
                 for (String s : startStatements) {
-                    sb.append(s.strip()).append(' ');
+                    sb.append(Compat.strip(s)).append(' ');
                 }
             }
             rw.insertBefore(first, sb.toString());
@@ -374,7 +376,7 @@ public final class MethodEdit {
                 rw.insertBefore(rbrace - 1, sb.toString());
             } else {
                 for (String s : endStatements) {
-                    sb.append(' ').append(s.strip());
+                    sb.append(' ').append(Compat.strip(s));
                 }
                 rw.insertAfter(lastStop, sb.toString());
             }

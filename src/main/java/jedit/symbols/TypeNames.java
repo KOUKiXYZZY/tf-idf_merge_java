@@ -1,5 +1,6 @@
 package jedit.symbols;
 
+import jedit.Compat;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashMap;
@@ -84,7 +85,7 @@ public final class TypeNames {
         if (single != null) {
             return single; // 表にない型でも、import が名前を決めている
         }
-        for (String type : file.staticSingleImports().getOrDefault(name, List.of())) {
+        for (String type : file.staticSingleImports().getOrDefault(name, Compat.listOf())) {
             String member = memberType(type, name);
             if (member != null) {
                 return member;
@@ -117,7 +118,7 @@ public final class TypeNames {
 
     /** 型 owner、またはその親が持つ入れ子型 name の完全修飾名。 */
     private String memberType(String owner, String name) {
-        Deque<String> queue = new ArrayDeque<>(List.of(owner));
+        Deque<String> queue = new ArrayDeque<>(Compat.listOf(owner));
         Set<String> seen = new HashSet<>();
         while (!queue.isEmpty()) {
             String type = queue.removeFirst();

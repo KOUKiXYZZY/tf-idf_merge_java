@@ -1,5 +1,6 @@
 package jedit.symbols;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -16,7 +17,7 @@ import jedit.parser.JavaParser;
  */
 public final class RawType {
     private static final Set<String> KEYWORD_TYPES =
-            Set.of("boolean", "byte", "short", "int", "long", "char", "float", "double", "void");
+            Compat.setOf("boolean", "byte", "short", "int", "long", "char", "float", "double", "void");
 
     private final String name;          // 書かれたままの名前（a.b.C）。ワイルドカードでは null
     private final List<RawType> args;   // null: 型引数なし、空: ダイヤモンド（<>）
@@ -81,15 +82,18 @@ public final class RawType {
         List<String> names = new ArrayList<>();
         List<RawType> args = null;
         for (ParseTree child : ctx.children.subList(0, childCount)) {
-            if (child instanceof JavaParser.PackageNameContext pkg) {
+            if (child instanceof JavaParser.PackageNameContext) {
+                JavaParser.PackageNameContext pkg = (JavaParser.PackageNameContext) child;
                 for (JavaParser.IdentifierContext id : pkg.identifier()) {
                     names.add(id.getText());
                 }
                 args = null;
-            } else if (child instanceof JavaParser.TypeIdentifierContext id) {
+            } else if (child instanceof JavaParser.TypeIdentifierContext) {
+                JavaParser.TypeIdentifierContext id = (JavaParser.TypeIdentifierContext) child;
                 names.add(id.getText());
                 args = null; // 型引数は最後の名前のものだけを持つ
-            } else if (child instanceof JavaParser.TypeArgumentsContext typeArgs) {
+            } else if (child instanceof JavaParser.TypeArgumentsContext) {
+                JavaParser.TypeArgumentsContext typeArgs = (JavaParser.TypeArgumentsContext) child;
                 args = ofTypeArguments(typeArgs);
             }
         }
@@ -104,11 +108,13 @@ public final class RawType {
         List<String> names = new ArrayList<>();
         List<RawType> args = null;
         for (ParseTree child : ctx.children) {
-            if (child instanceof JavaParser.IdentifierContext id) {
+            if (child instanceof JavaParser.IdentifierContext) {
+                JavaParser.IdentifierContext id = (JavaParser.IdentifierContext) child;
                 names.add(id.getText());
                 args = null;
-            } else if (child instanceof JavaParser.TypeArgumentsOrDiamondContext a) {
-                args = a.typeArguments() == null ? List.of() : ofTypeArguments(a.typeArguments());
+            } else if (child instanceof JavaParser.TypeArgumentsOrDiamondContext) {
+                JavaParser.TypeArgumentsOrDiamondContext a = (JavaParser.TypeArgumentsOrDiamondContext) child;
+                args = a.typeArguments() == null ? Compat.listOf() : ofTypeArguments(a.typeArguments());
             }
         }
         return new RawType(String.join(".", names), args, 0, null, null);
@@ -133,7 +139,7 @@ public final class RawType {
     public static int countBrackets(ParserRuleContext ctx) {
         int count = 0;
         for (ParseTree child : ctx.children) {
-            if (child instanceof TerminalNode t && t.getSymbol().getType() == JavaParser.LBRACK) {
+            if (child instanceof TerminalNode && ((TerminalNode) child).getSymbol().getType() == JavaParser.LBRACK) {
                 count++;
             }
         }
@@ -184,7 +190,7 @@ public final class RawType {
             }
             sb.append('<').append(String.join(", ", parts)).append('>');
         }
-        sb.append("[]".repeat(dims));
+        sb.append(Compat.repeat("[]", dims));
         return sb.toString();
     }
 }

@@ -1,5 +1,6 @@
 package jmerge;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -51,7 +52,7 @@ final class Lines {
     static List<String> of(String text) {
         List<String> lines = new ArrayList<>();
         for (String line : text.split("\n", -1)) {
-            lines.add(line.stripTrailing());
+            lines.add(Compat.stripTrailing(line));
         }
         return lines;
     }
@@ -67,7 +68,7 @@ final class Lines {
             while (line.startsWith(fromUnit, n * fromUnit.length())) {
                 n++;
             }
-            result.add(toUnit.repeat(n) + line.substring(n * fromUnit.length()));
+            result.add(Compat.repeat(toUnit, n) + line.substring(n * fromUnit.length()));
         }
         return result;
     }

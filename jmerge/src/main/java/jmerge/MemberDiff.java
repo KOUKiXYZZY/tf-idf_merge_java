@@ -1,5 +1,6 @@
 package jmerge;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -110,7 +111,7 @@ public final class MemberDiff {
     /** 名前のあるクラス（インターフェース、enum、record）と、その行の範囲。 */
     private static Map<String, int[]> classes(JavaSource source) {
         Map<String, int[]> result = new HashMap<>();
-        List<Class<? extends ParserRuleContext>> kinds = List.of(JavaParser.ClassDeclarationContext.class,
+        List<Class<? extends ParserRuleContext>> kinds = Compat.listOf(JavaParser.ClassDeclarationContext.class,
                 JavaParser.InterfaceDeclarationContext.class, JavaParser.EnumDeclarationContext.class,
                 JavaParser.RecordDeclarationContext.class);
         for (Class<? extends ParserRuleContext> kind : kinds) {
@@ -137,26 +138,26 @@ public final class MemberDiff {
 
     /** 組の一覧。right に出てくる順。left にしかないものは、left で直前にあるメンバーの組の後ろ。 */
     public List<MemberPair> pairs() {
-        return List.copyOf(pairs);
+        return Compat.copyOf(pairs);
     }
 
     /** right の禁止領域（開始行の順）。 */
     public List<Region> regions() {
-        return List.copyOf(rightRegions.regions);
+        return Compat.copyOf(rightRegions.regions);
     }
 
     /** left の禁止領域。守る対象ではない。 */
     public List<Region> leftRegions() {
-        return List.copyOf(leftRegions.regions);
+        return Compat.copyOf(leftRegions.regions);
     }
 
     /** right で、対になる相手がなかった印。領域としては扱わない。 */
     public List<Marker> unmatchedMarkers() {
-        return List.copyOf(rightRegions.unmatched);
+        return Compat.copyOf(rightRegions.unmatched);
     }
 
     public List<Marker> leftUnmatchedMarkers() {
-        return List.copyOf(leftRegions.unmatched);
+        return Compat.copyOf(leftRegions.unmatched);
     }
 
     /** 呼ばれた操作を反映した、right を土台にした結果。操作がなければ right と同じ文字列。 */

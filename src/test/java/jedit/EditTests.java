@@ -42,13 +42,13 @@ public final class EditTests {
                 + "\tvoid f( int a ,int b ) { /* c */ g(a,  b); }\r\n}\r\n";
         eq("roundtrip: CRLF/tab/comment", crlf, JavaSource.parse(crlf).text());
 
-        String sample = Files.readString(Path.of("samples/Calc.java"), StandardCharsets.UTF_8);
-        eq("roundtrip: samples/Calc.java", sample, JavaSource.parse(Path.of("samples/Calc.java")).text());
+        String sample = Compat.readString(java.nio.file.Paths.get("samples/Calc.java"), StandardCharsets.UTF_8);
+        eq("roundtrip: samples/Calc.java", sample, JavaSource.parse(java.nio.file.Paths.get("samples/Calc.java")).text());
 
         // このライブラリ自身のソース（レコード、ラムダ、テキストブロック、switch を含む）でも往復する
-        try (var files = Files.walk(Path.of("src"))) {
-            for (Path p : files.filter(f -> f.toString().endsWith(".java")).toList()) {
-                String text = Files.readString(p, StandardCharsets.UTF_8);
+        try (java.util.stream.Stream<Path> files = Files.walk(java.nio.file.Paths.get("src"))) {
+            for (Path p : files.filter(f -> f.toString().endsWith(".java")).collect(java.util.stream.Collectors.toList())) {
+                String text = Compat.readString(p, StandardCharsets.UTF_8);
                 JavaSource s = JavaSource.parse(text);
                 eq("roundtrip: " + p.getFileName(), text, s.text());
                 // 全メソッドに 1 文足しても、構文エラーにならない
@@ -146,14 +146,12 @@ public final class EditTests {
     // ---------------------------------------------------------------- 宣言の名前と仮引数
 
     private static void methodSignatures() {
-        String src = """
-                class A {
-                    /** doc */
-                    public int calc(int a, int b) {
-                        return a + b;
-                    }
-                }
-                """;
+        String src = "class A {\n"
+                + "    /** doc */\n"
+                + "    public int calc(int a, int b) {\n"
+                + "        return a + b;\n"
+                + "    }\n"
+                + "}\n";
         edit("rename + add + remove parameter", src,
                 src.replace("calc(int a, int b)", "compute(int scale, int b)"),
                 s -> s.methods("calc").get(0).rename("compute").addParameter(1, "int scale").removeParameter(0));
@@ -181,15 +179,13 @@ public final class EditTests {
                 "class A { <T> T same(T t, int n) { return t; } }",
                 s -> s.methods("id").get(0).rename("same").addParameter("int n"));
 
-        String two = """
-                class A {
-                    void calc(int a) {}
-                    void calc(int a, int b) {}
-                }
-                class B {
-                    void calc(int a) {}
-                }
-                """;
+        String two = "class A {\n"
+                + "    void calc(int a) {}\n"
+                + "    void calc(int a, int b) {}\n"
+                + "}\n"
+                + "class B {\n"
+                + "    void calc(int a) {}\n"
+                + "}\n";
         edit("filter by enclosing class", two,
                 two.replace("class B {\n    void calc(int a) {}", "class B {\n    void run(int a) {}"),
                 s -> s.methods("calc").stream()
@@ -208,15 +204,13 @@ public final class EditTests {
     // ---------------------------------------------------------------- 本体
 
     private static void bodies() {
-        String src = """
-                class A {
-                    int calc(int a, int b) {
-                        // first
-                        int r = a + b; // tail
-                        return r; // last
-                    }
-                }
-                """;
+        String src = "class A {\n"
+                + "    int calc(int a, int b) {\n"
+                + "        // first\n"
+                + "        int r = a + b; // tail\n"
+                + "        return r; // last\n"
+                + "    }\n"
+                + "}\n";
         edit("insertAtStart", src,
                 src.replace("        // first\n        int r", "        // first\n        log(\"enter\");\n        int r"),
                 s -> s.methods("calc").get(0).insertAtStart("log(\"enter\");"));
@@ -286,19 +280,17 @@ public final class EditTests {
     // ---------------------------------------------------------------- 削除
 
     private static void removal() {
-        String src = """
-                class A {
-                    int x; // keep
-
-                    /** doc */
-                    @Deprecated
-                    public int calc(int a, int b) {
-                        return a + b;
-                    }
-
-                    void other() {}
-                }
-                """;
+        String src = "class A {\n"
+                + "    int x; // keep\n"
+                + "\n"
+                + "    /** doc */\n"
+                + "    @Deprecated\n"
+                + "    public int calc(int a, int b) {\n"
+                + "        return a + b;\n"
+                + "    }\n"
+                + "\n"
+                + "    void other() {}\n"
+                + "}\n";
         edit("remove method with Javadoc, keep previous line comment", src,
                 "class A {\n    int x; // keep\n\n    void other() {}\n}\n",
                 s -> s.methods("calc").get(0).remove());
@@ -375,24 +367,22 @@ public final class EditTests {
     // ---------------------------------------------------------------- コピー
 
     private static void copying() {
-        String old = """
-                import java.util.List;
-
-                class A {
-                    int x; // keep
-                    private int total = 0; // sum
-
-                    // helper
-                    /** doc */
-                    @Deprecated
-                    public int calc(int a, int b) {
-                        // inner
-                        return a + b;
-                    }
-
-                    int calc(String s) { return 0; }
-                }
-                """;
+        String old = "import java.util.List;\n"
+                + "\n"
+                + "class A {\n"
+                + "    int x; // keep\n"
+                + "    private int total = 0; // sum\n"
+                + "\n"
+                + "    // helper\n"
+                + "    /** doc */\n"
+                + "    @Deprecated\n"
+                + "    public int calc(int a, int b) {\n"
+                + "        // inner\n"
+                + "        return a + b;\n"
+                + "    }\n"
+                + "\n"
+                + "    int calc(String s) { return 0; }\n"
+                + "}\n";
         copy("method with comment, Javadoc, annotation", old,
                 "import java.io.File;\n\nclass A {\n    void other() {}\n}\n",
                 "import java.io.File;\n\nclass A {\n    void other() {}\n\n    // helper\n    /** doc */\n    @Deprecated\n"
@@ -689,63 +679,59 @@ public final class EditTests {
     // ---------------------------------------------------------------- if / while / for の絞り込み
 
     private static void queries() {
-        String src = """
-                class A {
-                    void f(int n) {
-                        // first
-                        if (DEBUG) {
-                            log("a");
-                        }
-                        if ( DEBUG /* c */ )
-                            log("b");
-                        if (n > 0) {
-                            run();
-                        } else if (DEBUG) {
-                            log("c");
-                        } else {
-                            stop();
-                        }
-                        while (retry < 3) {
-                            retry++;
-                        }
-                        do {
-                            n--;
-                        } while (retry < 3);
-                        for (int i = 0; i < 10; i++) {
-                            if (DEBUG) log("d");
-                        }
-                        for (String s : list) if (DEBUG) log(s);
-                    }
-
-                    void g() {
-                        if (DEBUG) {
-                            log("g");
-                        }
-                    }
-                }
-                """;
-        String noDebug = """
-                class A {
-                    void f(int n) {
-                        // first
-                        if (n > 0) {
-                            run();
-                        }
-                        while (retry < 3) {
-                            retry++;
-                        }
-                        do {
-                            n--;
-                        } while (retry < 3);
-                        for (int i = 0; i < 10; i++) {
-                        }
-                        for (String s : list) {}
-                    }
-
-                    void g() {
-                    }
-                }
-                """;
+        String src = "class A {\n"
+                + "    void f(int n) {\n"
+                + "        // first\n"
+                + "        if (DEBUG) {\n"
+                + "            log(\"a\");\n"
+                + "        }\n"
+                + "        if ( DEBUG /* c */ )\n"
+                + "            log(\"b\");\n"
+                + "        if (n > 0) {\n"
+                + "            run();\n"
+                + "        } else if (DEBUG) {\n"
+                + "            log(\"c\");\n"
+                + "        } else {\n"
+                + "            stop();\n"
+                + "        }\n"
+                + "        while (retry < 3) {\n"
+                + "            retry++;\n"
+                + "        }\n"
+                + "        do {\n"
+                + "            n--;\n"
+                + "        } while (retry < 3);\n"
+                + "        for (int i = 0; i < 10; i++) {\n"
+                + "            if (DEBUG) log(\"d\");\n"
+                + "        }\n"
+                + "        for (String s : list) if (DEBUG) log(s);\n"
+                + "    }\n"
+                + "\n"
+                + "    void g() {\n"
+                + "        if (DEBUG) {\n"
+                + "            log(\"g\");\n"
+                + "        }\n"
+                + "    }\n"
+                + "}\n";
+        String noDebug = "class A {\n"
+                + "    void f(int n) {\n"
+                + "        // first\n"
+                + "        if (n > 0) {\n"
+                + "            run();\n"
+                + "        }\n"
+                + "        while (retry < 3) {\n"
+                + "            retry++;\n"
+                + "        }\n"
+                + "        do {\n"
+                + "            n--;\n"
+                + "        } while (retry < 3);\n"
+                + "        for (int i = 0; i < 10; i++) {\n"
+                + "        }\n"
+                + "        for (String s : list) {}\n"
+                + "    }\n"
+                + "\n"
+                + "    void g() {\n"
+                + "    }\n"
+                + "}\n";
         JavaSource s = JavaSource.parse(src);
         eq("ifs", "7", String.valueOf(s.ifs().count()));
         eq("ifs with a condition, spaces and comments ignored", "6", String.valueOf(s.ifs().condition("DEBUG").count()));
@@ -843,30 +829,28 @@ public final class EditTests {
     }
 
     private static void accessors() {
-        JavaSource src = JavaSource.parse("""
-                import java.util.*;
-                class A<T> {
-                    A(int x) { this(x, 1); }
-                    A(int x, int y) {}
-                    int calc(int a) { return a; }
-                    void run() {
-                        map.put("KEY", "VALUE");
-                        map.put(key(1, 2), other.get( "x" ));
-                        empty();
-                        new Foo(1, "two", three());
-                        new Bar();
-                    }
-                    Map<String, List<Integer>> names() { return null; }
-                    static <U> U[] pick(U... xs) { return xs; }
-                    int[] old()[] { return null; }
-                    @Deprecated public final java.util.List<? extends T> wild() { return null; }
-                    interface I {
-                        String name();
-                        default void hello() {}
-                        <V> V generic(V v);
-                    }
-                }
-                """);
+        JavaSource src = JavaSource.parse("import java.util.*;\n"
+                + "class A<T> {\n"
+                + "    A(int x) { this(x, 1); }\n"
+                + "    A(int x, int y) {}\n"
+                + "    int calc(int a) { return a; }\n"
+                + "    void run() {\n"
+                + "        map.put(\"KEY\", \"VALUE\");\n"
+                + "        map.put(key(1, 2), other.get( \"x\" ));\n"
+                + "        empty();\n"
+                + "        new Foo(1, \"two\", three());\n"
+                + "        new Bar();\n"
+                + "    }\n"
+                + "    Map<String, List<Integer>> names() { return null; }\n"
+                + "    static <U> U[] pick(U... xs) { return xs; }\n"
+                + "    int[] old()[] { return null; }\n"
+                + "    @Deprecated public final java.util.List<? extends T> wild() { return null; }\n"
+                + "    interface I {\n"
+                + "        String name();\n"
+                + "        default void hello() {}\n"
+                + "        <V> V generic(V v);\n"
+                + "    }\n"
+                + "}\n");
         eq("return types", "calc=int, run=void, names=Map<String, List<Integer>>, pick=U[], old=int[][], "
                         + "wild=java.util.List<? extends T>, name=String, hello=void, generic=V",
                 src.methods().stream().map(m -> m.name() + "=" + m.returnType()).collect(java.util.stream.Collectors.joining(", ")));
@@ -874,35 +858,33 @@ public final class EditTests {
                 src.constructors().get(0).returnType() + " " + src.constructors().get(1).returnType());
 
         List<CallEdit> puts = src.calls("put");
-        eq("arguments of a call", "[\"KEY\", \"VALUE\"]", puts.get(0).arguments().stream().map(Node::text).toList().toString());
+        eq("arguments of a call", "[\"KEY\", \"VALUE\"]", puts.get(0).arguments().stream().map(Node::text).collect(java.util.stream.Collectors.toList()).toString());
         eq("arguments that are calls", "[key(1, 2), other.get( \"x\" )]",
-                puts.get(1).arguments().stream().map(Node::text).toList().toString());
+                puts.get(1).arguments().stream().map(Node::text).collect(java.util.stream.Collectors.toList()).toString());
         eq("no arguments", "0 0", src.calls("empty").get(0).arguments().size() + " " + src.creations("Bar").get(0).arguments().size());
         eq("arguments of new", "[1, \"two\", three()]",
-                src.creations("Foo").get(0).arguments().stream().map(Node::text).toList().toString());
-        eq("arguments of this(...)", "[x, 1]", src.calls("this").get(0).arguments().stream().map(Node::text).toList().toString());
+                src.creations("Foo").get(0).arguments().stream().map(Node::text).collect(java.util.stream.Collectors.toList()).toString());
+        eq("arguments of this(...)", "[x, 1]", src.calls("this").get(0).arguments().stream().map(Node::text).collect(java.util.stream.Collectors.toList()).toString());
         eq("arguments match the count", "true", String.valueOf(src.calls().stream().allMatch(c -> c.arguments().size() == c.argumentCount())));
         puts.get(0).arguments().get(1).replace("\"NEW\"");
         eq("an argument can be replaced", "true", String.valueOf(src.text().contains("map.put(\"KEY\", \"NEW\");")));
     }
 
     private static void enclosingMethods() {
-        JavaSource src = JavaSource.parse("""
-                class A {
-                    int field = inField(1);
-                    static { inInit(2); }
-                    A() { inCtor(3); }
-                    void run(int code) {
-                        if (code > 0) { inRun(4); }
-                        Runnable r = new Runnable() {
-                            public void run() { inAnon(5); }
-                        };
-                        list.forEach(x -> inLambda(6));
-                    }
-                    interface I { default void hello() { inDefault(7); } }
-                    <T> T generic(T t) { return inGeneric(t); }
-                }
-                """);
+        JavaSource src = JavaSource.parse("class A {\n"
+                + "    int field = inField(1);\n"
+                + "    static { inInit(2); }\n"
+                + "    A() { inCtor(3); }\n"
+                + "    void run(int code) {\n"
+                + "        if (code > 0) { inRun(4); }\n"
+                + "        Runnable r = new Runnable() {\n"
+                + "            public void run() { inAnon(5); }\n"
+                + "        };\n"
+                + "        list.forEach(x -> inLambda(6));\n"
+                + "    }\n"
+                + "    interface I { default void hello() { inDefault(7); } }\n"
+                + "    <T> T generic(T t) { return inGeneric(t); }\n"
+                + "}\n");
         eq("enclosing method of each call",
                 "inField=null, inInit=null, inCtor=A#<init>(), inRun=A#run(int), inAnon=A#run(), forEach=A#run(int), "
                         + "inLambda=A#run(int), inDefault=I#hello(), inGeneric=A#generic(T)",
@@ -922,25 +904,23 @@ public final class EditTests {
     }
 
     private static void enclosingClasses() {
-        JavaSource src = JavaSource.parse("""
-                package p;
-                import java.util.*;
-                class A {
-                    int field = inA(1);
-                    void run() {
-                        Runnable r = new Runnable() {
-                            public void run() { inAnon(2); }
-                        };
-                        class Local { void go() { inLocal(3); } }
-                    }
-                    static class In {
-                        void f() { inIn(4); }
-                        interface I { default void hello() { inI(5); } }
-                    }
-                    enum E { X; void g() { inE(6); } }
-                    record R(int v) { int twice() { return inR(v); } }
-                }
-                """);
+        JavaSource src = JavaSource.parse("package p;\n"
+                + "import java.util.*;\n"
+                + "class A {\n"
+                + "    int field = inA(1);\n"
+                + "    void run() {\n"
+                + "        Runnable r = new Runnable() {\n"
+                + "            public void run() { inAnon(2); }\n"
+                + "        };\n"
+                + "        class Local { void go() { inLocal(3); } }\n"
+                + "    }\n"
+                + "    static class In {\n"
+                + "        void f() { inIn(4); }\n"
+                + "        interface I { default void hello() { inI(5); } }\n"
+                + "    }\n"
+                + "    enum E { X; void g() { inE(6); } }\n"
+                + "    record R(int v) { int twice() { return inR(v); } }\n"
+                + "}\n");
         eq("enclosing class of each call", "inA=A, inAnon=A, inLocal=Local, inIn=In, inI=I, inE=E, inR=R",
                 src.calls().stream().map(c -> c.name() + "=" + c.node().enclosingClassName())
                         .collect(java.util.stream.Collectors.joining(", ")));

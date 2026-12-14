@@ -1,5 +1,6 @@
 package jedit.symbols;
 
+import jedit.Compat;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
@@ -16,7 +17,7 @@ import java.util.stream.Stream;
  *       [--show <完全修飾名>]...
  */
 public final class IndexTool {
-    private static final PrintStream OUT = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+    private static final PrintStream OUT = Compat.utf8(System.out);
 
     public static void main(String[] args) throws IOException {
         if (args.length == 0) {
@@ -29,14 +30,23 @@ public final class IndexTool {
         List<String> show = new ArrayList<>();
         for (int i = 1; i < args.length; i++) {
             switch (args[i]) {
-                case "--jdk" -> jdk = true;
-                case "--jar" -> jars.addAll(jarsIn(Path.of(args[++i])));
-                case "--src" -> sources.add(Path.of(args[++i]));
-                case "--show" -> show.add(args[++i]);
-                default -> throw new IllegalArgumentException("unknown option: " + args[i]);
+                case "--jdk":
+                    jdk = true;
+                    break;
+                case "--jar":
+                    jars.addAll(jarsIn(java.nio.file.Paths.get(args[++i])));
+                    break;
+                case "--src":
+                    sources.add(java.nio.file.Paths.get(args[++i]));
+                    break;
+                case "--show":
+                    show.add(args[++i]);
+                    break;
+                default:
+                    throw new IllegalArgumentException("unknown option: " + args[i]);
             }
         }
-        try (SymbolDb db = SymbolDb.open(Path.of(args[0]))) {
+        try (SymbolDb db = SymbolDb.open(java.nio.file.Paths.get(args[0]))) {
             if (jdk) {
                 long t = System.nanoTime();
                 db.indexJdk();
@@ -61,10 +71,10 @@ public final class IndexTool {
 
     private static List<Path> jarsIn(Path path) throws IOException {
         if (!Files.isDirectory(path)) {
-            return List.of(path);
+            return Compat.listOf(path);
         }
         try (Stream<Path> walk = Files.walk(path)) {
-            return walk.filter(p -> p.toString().endsWith(".jar")).toList();
+            return walk.filter(p -> p.toString().endsWith(".jar")).collect(java.util.stream.Collectors.toList());
         }
     }
 

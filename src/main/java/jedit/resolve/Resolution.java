@@ -16,10 +16,121 @@ import jedit.MethodEdit;
  */
 public final class Resolution {
     /** 解決できなかった呼び出し。 */
-    public record Unresolved(int line, String text, String reason) {
+    public static final class Unresolved {
+        private final int line;
+        private final String text;
+        private final String reason;
+
+        public Unresolved(int line, String text, String reason) {
+            this.line = line;
+            this.text = text;
+            this.reason = reason;
+        }
+
+        public int line() {
+            return line;
+        }
+
+        public String text() {
+            return text;
+        }
+
+        public String reason() {
+            return reason;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Unresolved)) {
+                return false;
+            }
+            Unresolved other = (Unresolved) o;
+            return line == other.line
+                    && java.util.Objects.equals(text, other.text)
+                    && java.util.Objects.equals(reason, other.reason);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(line, text, reason);
+        }
+
+        @Override
+        public String toString() {
+            return "Unresolved[line=" + line + ", text=" + text + ", reason=" + reason + "]";
+        }
     }
 
-    record Call(ResolvedMethod target, JavaType type, JavaType receiver, String reason, int line, String text) {
+    static final class Call {
+        private final ResolvedMethod target;
+        private final JavaType type;
+        private final JavaType receiver;
+        private final String reason;
+        private final int line;
+        private final String text;
+
+        Call(ResolvedMethod target, JavaType type, JavaType receiver, String reason, int line, String text) {
+            this.target = target;
+            this.type = type;
+            this.receiver = receiver;
+            this.reason = reason;
+            this.line = line;
+            this.text = text;
+        }
+
+        public ResolvedMethod target() {
+            return target;
+        }
+
+        public JavaType type() {
+            return type;
+        }
+
+        public JavaType receiver() {
+            return receiver;
+        }
+
+        public String reason() {
+            return reason;
+        }
+
+        public int line() {
+            return line;
+        }
+
+        public String text() {
+            return text;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Call)) {
+                return false;
+            }
+            Call other = (Call) o;
+            return java.util.Objects.equals(target, other.target)
+                    && java.util.Objects.equals(type, other.type)
+                    && java.util.Objects.equals(receiver, other.receiver)
+                    && java.util.Objects.equals(reason, other.reason)
+                    && line == other.line
+                    && java.util.Objects.equals(text, other.text);
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(target, type, receiver, reason, line, text);
+        }
+
+        @Override
+        public String toString() {
+            return "Call[target=" + target + ", type=" + type + ", receiver=" + receiver + ", reason=" + reason + ", line=" + line + ", text=" + text + "]";
+        }
     }
 
     final Map<ParserRuleContext, JavaType> types = new IdentityHashMap<>();

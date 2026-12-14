@@ -1,7 +1,7 @@
 # ビルドしてテストを実行する。失敗があれば終了コード 1。
 $ErrorActionPreference = 'Stop'
-$jdk = 'C:\Program Files\Microsoft\jdk-21.0.12.101-hotspot\bin'
 $root = $PSScriptRoot
+$jdk = & (Join-Path $root 'jdk.ps1')
 & (Join-Path $root 'build.ps1')
 $cp = (Join-Path $root 'build\classes') + ';' + (Join-Path $root 'lib\*')
 Push-Location $root

@@ -102,7 +102,7 @@ final class Declarations {
         for (int i = 1; i < lines.length; i++) {
             String line = lines[i];
             sb.append(newline);
-            if (line.isBlank()) {
+            if (Compat.isBlank(line)) {
                 continue;
             }
             int end = 0;
@@ -116,7 +116,7 @@ final class Declarations {
                 while (relative.startsWith(sourceUnit, n * sourceUnit.length())) {
                     n++;
                 }
-                relative = unit.repeat(n) + relative.substring(n * sourceUnit.length());
+                relative = Compat.repeat(unit, n) + relative.substring(n * sourceUnit.length());
             }
             sb.append(indent).append(relative).append(line, end, line.length());
         }
@@ -165,7 +165,7 @@ final class Declarations {
         for (int i = 0; i < lines.length; i++) {
             if (i > 0) {
                 sb.append(source.layout.newline);
-                if (!lines[i].isBlank()) {
+                if (!Compat.isBlank(lines[i])) {
                     sb.append(indent);
                 }
             }

@@ -1,5 +1,6 @@
 package jedit.symbols;
 
+import jedit.Compat;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
@@ -61,11 +62,150 @@ final class SourceIndexer {
         long id = -1;
     }
 
-    private record Method(boolean constructor, String name, List<Parameter> params, RawType returnType,
-                          List<TypeParameter> typeParams, Set<String> mods, boolean hasBody, int line) {
+    private static final class Method {
+        private final boolean constructor;
+        private final String name;
+        private final List<Parameter> params;
+        private final RawType returnType;
+        private final List<TypeParameter> typeParams;
+        private final Set<String> mods;
+        private final boolean hasBody;
+        private final int line;
+
+        Method(boolean constructor, String name, List<Parameter> params, RawType returnType,
+                List<TypeParameter> typeParams, Set<String> mods, boolean hasBody, int line) {
+            this.constructor = constructor;
+            this.name = name;
+            this.params = params;
+            this.returnType = returnType;
+            this.typeParams = typeParams;
+            this.mods = mods;
+            this.hasBody = hasBody;
+            this.line = line;
+        }
+
+        public boolean constructor() {
+            return constructor;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public List<Parameter> params() {
+            return params;
+        }
+
+        public RawType returnType() {
+            return returnType;
+        }
+
+        public List<TypeParameter> typeParams() {
+            return typeParams;
+        }
+
+        public Set<String> mods() {
+            return mods;
+        }
+
+        public boolean hasBody() {
+            return hasBody;
+        }
+
+        public int line() {
+            return line;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Method)) {
+                return false;
+            }
+            Method other = (Method) o;
+            return constructor == other.constructor
+                    && java.util.Objects.equals(name, other.name)
+                    && java.util.Objects.equals(params, other.params)
+                    && java.util.Objects.equals(returnType, other.returnType)
+                    && java.util.Objects.equals(typeParams, other.typeParams)
+                    && java.util.Objects.equals(mods, other.mods)
+                    && hasBody == other.hasBody
+                    && line == other.line;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(constructor, name, params, returnType, typeParams, mods, hasBody, line);
+        }
+
+        @Override
+        public String toString() {
+            return "Method[constructor=" + constructor + ", name=" + name + ", params=" + params + ", returnType=" + returnType + ", typeParams=" + typeParams + ", mods=" + mods + ", hasBody=" + hasBody + ", line=" + line + "]";
+        }
     }
 
-    private record Field(String kind, String name, RawType type, Set<String> mods, int line) {
+    private static final class Field {
+        private final String kind;
+        private final String name;
+        private final RawType type;
+        private final Set<String> mods;
+        private final int line;
+
+        Field(String kind, String name, RawType type, Set<String> mods, int line) {
+            this.kind = kind;
+            this.name = name;
+            this.type = type;
+            this.mods = mods;
+            this.line = line;
+        }
+
+        public String kind() {
+            return kind;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public RawType type() {
+            return type;
+        }
+
+        public Set<String> mods() {
+            return mods;
+        }
+
+        public int line() {
+            return line;
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) {
+                return true;
+            }
+            if (!(o instanceof Field)) {
+                return false;
+            }
+            Field other = (Field) o;
+            return java.util.Objects.equals(kind, other.kind)
+                    && java.util.Objects.equals(name, other.name)
+                    && java.util.Objects.equals(type, other.type)
+                    && java.util.Objects.equals(mods, other.mods)
+                    && line == other.line;
+        }
+
+        @Override
+        public int hashCode() {
+            return java.util.Objects.hash(kind, name, type, mods, line);
+        }
+
+        @Override
+        public String toString() {
+            return "Field[kind=" + kind + ", name=" + name + ", type=" + type + ", mods=" + mods + ", line=" + line + "]";
+        }
     }
 
     /** フォルダはその下の .java すべてに広げて読む。 */
@@ -181,7 +321,7 @@ final class SourceIndexer {
     }
 
     private static ParserRuleContext firstDeclaration(ParserRuleContext parent) {
-        for (var child : parent.children) {
+        for (org.antlr.v4.runtime.tree.ParseTree child : parent.children) {
             if (child instanceof JavaParser.ClassDeclarationContext
                     || child instanceof JavaParser.InterfaceDeclarationContext
                     || child instanceof JavaParser.EnumDeclarationContext
@@ -204,18 +344,22 @@ final class SourceIndexer {
                 && (outer.kind.equals("INTERFACE") || outer.kind.equals("ANNOTATION"));
 
         JavaParser.IdentifierContext nameNode;
-        if (ctx instanceof JavaParser.ClassDeclarationContext c) {
+        if (ctx instanceof JavaParser.ClassDeclarationContext) {
+            JavaParser.ClassDeclarationContext c = (JavaParser.ClassDeclarationContext) ctx;
             d.kind = "CLASS";
             nameNode = c.identifier();
             d.typeParams = SourceShapes.typeParameters(c.typeParameters());
-        } else if (ctx instanceof JavaParser.InterfaceDeclarationContext c) {
+        } else if (ctx instanceof JavaParser.InterfaceDeclarationContext) {
+            JavaParser.InterfaceDeclarationContext c = (JavaParser.InterfaceDeclarationContext) ctx;
             d.kind = "INTERFACE";
             nameNode = c.identifier();
             d.typeParams = SourceShapes.typeParameters(c.typeParameters());
-        } else if (ctx instanceof JavaParser.EnumDeclarationContext c) {
+        } else if (ctx instanceof JavaParser.EnumDeclarationContext) {
+            JavaParser.EnumDeclarationContext c = (JavaParser.EnumDeclarationContext) ctx;
             d.kind = "ENUM";
             nameNode = c.identifier();
-        } else if (ctx instanceof JavaParser.RecordDeclarationContext c) {
+        } else if (ctx instanceof JavaParser.RecordDeclarationContext) {
+            JavaParser.RecordDeclarationContext c = (JavaParser.RecordDeclarationContext) ctx;
             d.kind = "RECORD";
             nameNode = c.identifier();
             d.typeParams = SourceShapes.typeParameters(c.typeParameters());
@@ -238,7 +382,8 @@ final class SourceIndexer {
             d.typeVars.add(p.name());
         }
 
-        if (ctx instanceof JavaParser.ClassDeclarationContext c) {
+        if (ctx instanceof JavaParser.ClassDeclarationContext) {
+            JavaParser.ClassDeclarationContext c = (JavaParser.ClassDeclarationContext) ctx;
             if (c.EXTENDS() != null) {
                 d.extendsTypes.add(RawType.of(c.typeType()));
             }
@@ -246,17 +391,19 @@ final class SourceIndexer {
             for (JavaParser.ClassBodyDeclarationContext m : c.classBody().classBodyDeclaration()) {
                 classMember(d, m, packageName);
             }
-        } else if (ctx instanceof JavaParser.InterfaceDeclarationContext c) {
+        } else if (ctx instanceof JavaParser.InterfaceDeclarationContext) {
+            JavaParser.InterfaceDeclarationContext c = (JavaParser.InterfaceDeclarationContext) ctx;
             addAll(d.extendsTypes, SourceShapes.typeListAfter(c, JavaParser.EXTENDS));
             for (JavaParser.InterfaceBodyDeclarationContext m : c.interfaceBody().interfaceBodyDeclaration()) {
                 interfaceMember(d, m, packageName);
             }
-        } else if (ctx instanceof JavaParser.EnumDeclarationContext c) {
+        } else if (ctx instanceof JavaParser.EnumDeclarationContext) {
+            JavaParser.EnumDeclarationContext c = (JavaParser.EnumDeclarationContext) ctx;
             addAll(d.implementsTypes, SourceShapes.typeListAfter(c, JavaParser.IMPLEMENTS));
             if (c.enumConstants() != null) {
                 for (JavaParser.EnumConstantContext constant : c.enumConstants().enumConstant()) {
                     d.fields.add(new Field("ENUM_CONSTANT", constant.identifier().getText(), RawType.named(d.fqn),
-                            Set.of("public", "static", "final"), constant.getStart().getLine()));
+                            Compat.setOf("public", "static", "final"), constant.getStart().getLine()));
                 }
             }
             if (c.enumBodyDeclarations() != null) {
@@ -264,7 +411,8 @@ final class SourceIndexer {
                     classMember(d, m, packageName);
                 }
             }
-        } else if (ctx instanceof JavaParser.RecordDeclarationContext c) {
+        } else if (ctx instanceof JavaParser.RecordDeclarationContext) {
+            JavaParser.RecordDeclarationContext c = (JavaParser.RecordDeclarationContext) ctx;
             addAll(d.implementsTypes, SourceShapes.typeListAfter(c, JavaParser.IMPLEMENTS));
             if (c.recordHeader().recordComponentList() != null) {
                 for (JavaParser.RecordComponentContext rc : c.recordHeader().recordComponentList().recordComponent()) {
@@ -273,8 +421,9 @@ final class SourceIndexer {
                             RawType.of(rc.typeType()).withExtraDims(varargs ? 1 : 0), varargs));
                 }
             }
-            for (var child : c.recordBody().children) {
-                if (child instanceof JavaParser.ClassBodyDeclarationContext m) {
+            for (org.antlr.v4.runtime.tree.ParseTree child : c.recordBody().children) {
+                if (child instanceof JavaParser.ClassBodyDeclarationContext) {
+                    JavaParser.ClassBodyDeclarationContext m = (JavaParser.ClassBodyDeclarationContext) child;
                     classMember(d, m, packageName);
                 } else if (child instanceof JavaParser.CompactConstructorDeclarationContext) {
                     d.compactConstructor = true;
@@ -372,8 +521,8 @@ final class SourceIndexer {
             RawType type = RawType.of(rest.typeType());
             JavaParser.AnnotationMethodOrConstantRestContext r = rest.annotationMethodOrConstantRest();
             if (r.annotationMethodRest() != null) {
-                d.methods.add(new Method(false, r.annotationMethodRest().identifier().getText(), List.of(), type,
-                        List.of(), mods, false, rest.getStart().getLine()));
+                d.methods.add(new Method(false, r.annotationMethodRest().identifier().getText(), Compat.listOf(), type,
+                        Compat.listOf(), mods, false, rest.getStart().getLine()));
             } else {
                 for (JavaParser.VariableDeclaratorContext v
                         : r.annotationConstantRest().variableDeclarators().variableDeclarator()) {
@@ -423,7 +572,7 @@ final class SourceIndexer {
         String access = d.nestedInInterface ? "public" : SourceShapes.access(d.mods);
         int dot = d.enclosing.get(d.enclosing.size() - 1).lastIndexOf('.');
         String packageName = dot < 0 ? "" : d.enclosing.get(d.enclosing.size() - 1).substring(0, dot);
-        List<String> paramNames = d.typeParams.stream().map(TypeParameter::name).toList();
+        List<String> paramNames = d.typeParams.stream().map(TypeParameter::name).collect(java.util.stream.Collectors.toList());
         d.id = db.insertType(new TypeInfo(d.fqn, packageName, d.simpleName, d.outerFqn, d.kind, paramNames, access,
                 d.mods.contains("static") || implicitlyStatic,
                 d.mods.contains("final") || d.kind.equals("RECORD") || d.kind.equals("ENUM"),
@@ -470,7 +619,7 @@ final class SourceIndexer {
 
     private static void writeRelations(SymbolDb db, Decl d, TypeNames names) {
         switch (d.kind) {
-            case "CLASS" -> {
+            case "CLASS":
                 if (d.extendsTypes.isEmpty()) {
                     if (!d.fqn.equals("java.lang.Object")) {
                         db.insertRelation(d.id, new TypeRelation("EXTENDS", "java.lang.Object"));
@@ -479,18 +628,21 @@ final class SourceIndexer {
                     relation(db, d, names, "EXTENDS", d.extendsTypes);
                 }
                 relation(db, d, names, "IMPLEMENTS", d.implementsTypes);
-            }
-            case "INTERFACE" -> relation(db, d, names, "EXTENDS", d.extendsTypes);
-            case "ENUM" -> {
+                break;
+            case "INTERFACE":
+                relation(db, d, names, "EXTENDS", d.extendsTypes);
+                break;
+            case "ENUM":
                 db.insertRelation(d.id, new TypeRelation("EXTENDS", "java.lang.Enum<" + d.fqn + ">"));
                 relation(db, d, names, "IMPLEMENTS", d.implementsTypes);
-            }
-            case "RECORD" -> {
+                break;
+            case "RECORD":
                 db.insertRelation(d.id, new TypeRelation("EXTENDS", "java.lang.Record"));
                 relation(db, d, names, "IMPLEMENTS", d.implementsTypes);
-            }
-            default -> db.insertRelation(d.id,
-                    new TypeRelation("IMPLEMENTS", "java.lang.annotation.Annotation"));
+                break;
+            default:
+                db.insertRelation(d.id, new TypeRelation("IMPLEMENTS", "java.lang.annotation.Annotation"));
+                break;
         }
     }
 
@@ -536,14 +688,14 @@ final class SourceIndexer {
 
         // 暗黙のメンバー
         if (d.kind.equals("CLASS") && !hasConstructor) {
-            db.insertMethod(d.id, new MethodInfo(d.fqn, "CONSTRUCTOR", d.simpleName, List.of(), null, List.of(),
+            db.insertMethod(d.id, new MethodInfo(d.fqn, "CONSTRUCTOR", d.simpleName, Compat.listOf(), null, Compat.listOf(),
                     SourceShapes.access(d.mods), false, false, false, d.line));
         }
         if (d.kind.equals("ENUM")) {
-            db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", "values", List.of(), d.fqn + "[]", List.of(),
+            db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", "values", Compat.listOf(), d.fqn + "[]", Compat.listOf(),
                     "public", true, false, false, d.line));
-            db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", "valueOf", List.of("java.lang.String"), d.fqn,
-                    List.of(), "public", true, false, false, d.line));
+            db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", "valueOf", Compat.listOf("java.lang.String"), d.fqn,
+                    Compat.listOf(), "public", true, false, false, d.line));
         }
         if (d.kind.equals("RECORD")) {
             List<String> componentTypes = new ArrayList<>();
@@ -554,7 +706,7 @@ final class SourceIndexer {
                 boolean declared = d.methods.stream()
                         .anyMatch(m -> !m.constructor() && m.name().equals(c.name()) && m.params().isEmpty());
                 if (!declared) {
-                    db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", c.name(), List.of(), type, List.of(),
+                    db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", c.name(), Compat.listOf(), type, Compat.listOf(),
                             "public", false, false, false, d.line));
                 }
             }
@@ -567,7 +719,7 @@ final class SourceIndexer {
                         .anyMatch(x -> !x.constructor() && x.name().equals(m[0]) && x.params().size() == arity);
                 if (!declared) {
                     db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", m[0],
-                            m[1] == null ? List.of() : List.of(m[1]), m[2], List.of(), "public", false, false,
+                            m[1] == null ? Compat.listOf() : Compat.listOf(m[1]), m[2], Compat.listOf(), "public", false, false,
                             false, d.line));
                 }
             }
@@ -577,7 +729,7 @@ final class SourceIndexer {
                 boolean varargs = !d.recordComponents.isEmpty()
                         && d.recordComponents.get(d.recordComponents.size() - 1).varargs();
                 db.insertMethod(d.id, new MethodInfo(d.fqn, "CONSTRUCTOR", d.simpleName, componentTypes, null,
-                        List.of(), SourceShapes.access(d.mods), false, false, varargs, d.line));
+                        Compat.listOf(), SourceShapes.access(d.mods), false, false, varargs, d.line));
             }
         }
     }

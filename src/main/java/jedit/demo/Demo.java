@@ -1,5 +1,6 @@
 package jedit.demo;
 
+import jedit.Compat;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
@@ -11,7 +12,7 @@ import jedit.MethodEdit;
 /** samples/Calc.java を書き換えて、結果を標準出力に出すサンプル。 */
 public final class Demo {
     public static void main(String[] args) {
-        JavaSource src = JavaSource.parse(Path.of(args.length > 0 ? args[0] : "samples/Calc.java"));
+        JavaSource src = JavaSource.parse(java.nio.file.Paths.get(args.length > 0 ? args[0] : "samples/Calc.java"));
 
         // calc(int a, int b) を compute(int a, int b, int scale) にして、先頭に文を足す
         for (MethodEdit m : src.methods("calc")) {
@@ -29,6 +30,6 @@ public final class Demo {
             m.insertAtStart("total = 0;");
         }
 
-        new PrintStream(System.out, true, StandardCharsets.UTF_8).print(src.text());
+        Compat.utf8(System.out).print(src.text());
     }
 }

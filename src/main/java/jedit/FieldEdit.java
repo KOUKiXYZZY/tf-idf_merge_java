@@ -35,7 +35,7 @@ public final class FieldEdit {
 
     /** この宣言が宣言している名前。 */
     public List<String> names() {
-        return List.copyOf(names);
+        return Compat.copyOf(names);
     }
 
     /** このフィールドを囲んでいるクラス（インターフェース、enum、record）の名前。 */

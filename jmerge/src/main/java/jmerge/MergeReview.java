@@ -1,5 +1,6 @@
 package jmerge;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -60,12 +61,12 @@ public final class MergeReview {
 
     /** left と right で違いがあり、マージした結果にもあるメンバー。right に出てくる順。 */
     public List<MemberReview> members() {
-        return List.copyOf(members);
+        return Compat.copyOf(members);
     }
 
     /** left と right で違いがあるが、マージした結果にないメンバー。 */
     public List<String> missingInMerged() {
-        return List.copyOf(missing);
+        return Compat.copyOf(missing);
     }
 
     private static Member find(Map<String, Member> inMerged, MemberPair p) {
@@ -127,9 +128,9 @@ public final class MergeReview {
             boolean widened = j != before[i] || k != before[i] + 1;
             int start = j >= 0 ? inMerged[j] + 1 : 0;
             int end = k < common.size() ? inMerged[k] : merged.size();
-            List<String> mergedLines = List.copyOf(merged.subList(start, end));
-            List<String> leftLines = List.copyOf(d.getSource().getLines());
-            List<String> rightLines = List.copyOf(d.getTarget().getLines());
+            List<String> mergedLines = Compat.copyOf(merged.subList(start, end));
+            List<String> leftLines = Compat.copyOf(d.getSource().getLines());
+            List<String> rightLines = Compat.copyOf(d.getTarget().getLines());
             List<String> leftSpan = leftLines;
             List<String> rightSpan = rightLines;
             if (widened) {
@@ -160,7 +161,7 @@ public final class MergeReview {
     }
 
     private static List<String> strip(List<String> lines) {
-        return lines.stream().map(String::strip).toList();
+        return lines.stream().map(Compat::strip).collect(java.util.stream.Collectors.toList());
     }
 
     private static Choice exact(List<String> left, List<String> right, List<String> merged) {

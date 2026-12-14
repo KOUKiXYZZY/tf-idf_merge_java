@@ -21,7 +21,7 @@ public final class StatementQuery {
     private final List<Predicate<Node>> filters;
 
     StatementQuery(Node root, Kind kind) {
-        this(root, kind, List.of());
+        this(root, kind, Compat.listOf());
     }
 
     private StatementQuery(Node root, Kind kind, List<Predicate<Node>> filters) {
@@ -65,11 +65,18 @@ public final class StatementQuery {
     public List<Node> list() {
         return root.findAll(JavaParser.StatementContext.class, n -> {
             JavaParser.StatementContext st = (JavaParser.StatementContext) n.context();
-            boolean ofKind = switch (kind) {
-                case IF -> st.IF() != null;
-                case WHILE -> st.WHILE() != null && st.DO() == null;
-                case FOR -> st.FOR() != null;
-            };
+            boolean ofKind;
+            switch (kind) {
+                case IF:
+                    ofKind = st.IF() != null;
+                    break;
+                case WHILE:
+                    ofKind = st.WHILE() != null && st.DO() == null;
+                    break;
+                default:
+                    ofKind = st.FOR() != null;
+                    break;
+            }
             return ofKind && filters.stream().allMatch(f -> f.test(n));
         });
     }

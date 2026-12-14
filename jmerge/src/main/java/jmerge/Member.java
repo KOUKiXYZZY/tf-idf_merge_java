@@ -1,5 +1,6 @@
 package jmerge;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -31,7 +32,7 @@ final class Member {
         this.classPath = m.classPath();
         this.name = m.name();
         this.signature = m.signature();
-        this.names = List.of();
+        this.names = Compat.listOf();
         this.method = m;
         this.field = null;
         this.declaration = m.declaration();
@@ -99,6 +100,6 @@ final class Member {
         }
         String body = token.substring(3, token.length() - 3);
         int firstLineEnd = body.indexOf('\n');
-        return firstLineEnd < 0 ? token : "\"\"\"\n" + body.substring(firstLineEnd + 1).stripIndent();
+        return firstLineEnd < 0 ? token : "\"\"\"\n" + Compat.stripIndent(body.substring(firstLineEnd + 1));
     }
 }

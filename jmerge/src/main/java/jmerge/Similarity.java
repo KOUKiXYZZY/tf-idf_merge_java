@@ -1,5 +1,6 @@
 package jmerge;
 
+import jedit.Compat;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -19,7 +20,7 @@ import jedit.parser.JavaLexer;
  * 文書は left と right のメンバー 1 つずつ。idf = ln((1 + 文書数) / (1 + その語を含む文書数)) + 1。
  */
 public final class Similarity {
-    private static final Set<String> SEPARATORS = Set.of("(", ")", "{", "}", "[", "]", ";", ",", ".");
+    private static final Set<String> SEPARATORS = Compat.setOf("(", ")", "{", "}", "[", "]", ";", ",", ".");
 
     private final Map<String, Integer> documentsWith = new HashMap<>();
     private final int documents;
@@ -40,7 +41,7 @@ public final class Similarity {
     }
 
     public static Similarity tfidf(JavaSource left, JavaSource right, Options options) {
-        return tfidf(List.of(left, right), options);
+        return tfidf(Compat.listOf(left, right), options);
     }
 
     /** 文書を、渡したソース全部のメンバーにする（複数のファイルをまとめて調べるとき）。 */
