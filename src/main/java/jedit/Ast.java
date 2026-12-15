@@ -56,7 +56,10 @@ final class Ast {
         if (node == null) {
             node = AstParts.create(source, context);
         }
-        return node != null ? node : AstStatements.create(source, context);
+        if (node == null) {
+            node = AstStatements.create(source, context);
+        }
+        return node != null ? node : AstDeclarations.create(source, context);
     }
 
     /** ファイル全体。 */

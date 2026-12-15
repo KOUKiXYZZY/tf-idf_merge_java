@@ -47,6 +47,11 @@ public final class ObjectCreation extends Expression {
         return classCreatorRest().classBody() != null;
     }
 
+    /** 無名クラスの本体に書かれた宣言を順に。本体がなければ空。 */
+    public List<Decl> members() {
+        return AstDeclarations.members(this, classCreatorRest().classBody());
+    }
+
     /** この生成の CallEdit（creations() が返すものと同じ）。 */
     public CallEdit edit() {
         JavaParser.InnerCreatorContext inner = innerCreator();

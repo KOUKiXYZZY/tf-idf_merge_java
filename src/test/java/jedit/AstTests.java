@@ -30,6 +30,9 @@ public final class AstTests {
         switches();
         jumps();
         rewrites();
+        declarations();
+        unusualFiles();
+        allSyntax();
 
         System.out.println(passed + " passed, " + failed + " failed");
         System.out.println(failed == 0 ? "ALL PASSED" : "FAILED");
@@ -1118,6 +1121,458 @@ public final class AstTests {
     /** 呼び出しを、その最初の実引数で置き換える。 */
     private static void unwrap(MethodCall c) {
         c.replaceWith(c.arguments().get(0));
+    }
+
+    // ---------------------------------------------------------------- 宣言と、ファイルの先頭
+
+    private static void declarations() {
+        {
+            String src = "@P package a.b;\nimport static a.B.*;\nimport c.D;\n;\n"
+                    + "@X public final class A<T extends B & C> extends S implements I, J permits K { }\ninterface Z { }\n";
+            JavaSource s = group(CompilationUnit.class, src, src);
+            CompilationUnit n = s.ast();
+            read("n.packageDecl().name()", "a.b", () -> n.packageDecl().name());
+            read("n.packageDecl().annotations()", "@P", () -> n.packageDecl().annotations());
+            read("n.imports()", "import static a.B.*; ~ import c.D;", () -> n.imports());
+            read("kinds(n.types())", "ClassDecl InterfaceDecl", () -> kinds(n.types()));
+            read("n.imports().get(0).name()", "a.B", () -> n.imports().get(0).name());
+            read("n.imports().get(0).isStatic()", "true", () -> n.imports().get(0).isStatic());
+            read("n.imports().get(0).isOnDemand()", "true", () -> n.imports().get(0).isOnDemand());
+            read("n.imports().get(1).name()", "c.D", () -> n.imports().get(1).name());
+            read("n.imports().get(1).isStatic()", "false", () -> n.imports().get(1).isStatic());
+            read("n.imports().get(1).isOnDemand()", "false", () -> n.imports().get(1).isOnDemand());
+            ClassDecl c = (ClassDecl) n.types().get(0);
+            read("c.text()", "@X public final class A<T extends B & C> extends S implements I, J permits K { }",
+                    () -> c.text());
+            read("c.name()", "A", () -> c.name());
+            read("c.modifiers()", "public final", () -> c.modifiers());
+            read("c.annotations()", "@X", () -> c.annotations());
+            read("c.isPublic()", "true", () -> c.isPublic());
+            read("c.isFinal()", "true", () -> c.isFinal());
+            read("c.isStatic()", "false", () -> c.isStatic());
+            read("c.hasModifier(\"final\")", "true", () -> c.hasModifier("final"));
+            read("c.typeParameters()", "T extends B & C", () -> c.typeParameters());
+            read("c.superclass()", "S", () -> c.superclass());
+            read("c.interfaces()", "I ~ J", () -> c.interfaces());
+            read("c.permits()", "K", () -> c.permits());
+            read("c.members()", "", () -> c.members());
+        }
+        {
+            JavaSource s = group(CompilationUnit.class, "class A { }", "class A { }");
+            read("s.ast().packageDecl()", "null", () -> s.ast().packageDecl());
+            read("s.ast().imports()", "", () -> s.ast().imports());
+        }
+        {
+            String src = "public interface I<T> extends A, B permits C { int X = 1, Y[] = {2}; "
+                    + "public default <U> void f(U u) throws E { } @O static int g() { return 1; } void h(); class N { } ; }";
+            JavaSource s = group(InterfaceDecl.class, src, src);
+            InterfaceDecl n = first(s, InterfaceDecl.class);
+            read("n.extendsTypes()", "A ~ B", () -> n.extendsTypes());
+            read("n.permits()", "C", () -> n.permits());
+            read("kinds(n.members())", "FieldDecl MethodDecl MethodDecl MethodDecl ClassDecl", () -> kinds(n.members()));
+            read("n.types()", "class N { }", () -> n.types());
+            read("n.fields().get(0).names()", "X Y", () -> n.fields().get(0).names());
+            read("n.fields().get(0).type().name()", "int", () -> n.fields().get(0).type().name());
+            read("n.fields().get(0).variables().get(1).arrayDimensions()", "1",
+                    () -> n.fields().get(0).variables().get(1).arrayDimensions());
+            read("kind(n.fields().get(0).variables().get(1).initializer())", "ArrayInitializer",
+                    () -> kind(n.fields().get(0).variables().get(1).initializer()));
+            read("n.fields().get(0).edit() == s.fields().get(0)", "true", () -> n.fields().get(0).edit() == s.fields().get(0));
+            List<MethodDecl> m = n.methods();
+            read("m.get(0).text()", "public default <U> void f(U u) throws E { }", () -> m.get(0).text());
+            read("m.get(0).name()", "f", () -> m.get(0).name());
+            read("m.get(0).modifiers()", "public default", () -> m.get(0).modifiers());
+            read("m.get(0).typeParameters()", "U", () -> m.get(0).typeParameters());
+            read("m.get(0).thrown()", "E", () -> m.get(0).thrown());
+            read("m.get(0).returnType().isVoid()", "true", () -> m.get(0).returnType().isVoid());
+            read("m.get(0).body()", "{ }", () -> m.get(0).body());
+            read("m.get(1).modifiers()", "static", () -> m.get(1).modifiers());
+            read("m.get(1).annotations()", "@O", () -> m.get(1).annotations());
+            read("m.get(1).isStatic()", "true", () -> m.get(1).isStatic());
+            read("m.get(2).body()", "null", () -> m.get(2).body());
+        }
+        {
+            String src = "enum E implements I { @X A(1) { void f() { } }, B, ; int x; E(int a) { } }";
+            JavaSource s = group(EnumDecl.class, src, src);
+            EnumDecl n = first(s, EnumDecl.class);
+            read("n.interfaces()", "I", () -> n.interfaces());
+            read("n.constants().size()", "2", () -> n.constants().size());
+            read("kinds(n.members())", "FieldDecl ConstructorDecl", () -> kinds(n.members()));
+            read("n.constructors().get(0).name()", "E", () -> n.constructors().get(0).name());
+            read("n.constants().get(0).name()", "A", () -> n.constants().get(0).name());
+            read("n.constants().get(0).arguments()", "1", () -> n.constants().get(0).arguments());
+            read("kinds(n.constants().get(0).members())", "MethodDecl", () -> kinds(n.constants().get(0).members()));
+            read("n.constants().get(0).annotations()", "@X", () -> n.constants().get(0).annotations());
+            read("n.constants().get(1).name()", "B", () -> n.constants().get(1).name());
+            read("n.constants().get(1).members()", "", () -> n.constants().get(1).members());
+        }
+        {
+            EnumDecl n = first(EnumDecl.class, "enum E { A, B }", "enum E { A, B }");
+            read("n.members()", "", () -> n.members());
+            read("n.constants().size()", "2", () -> n.constants().size());
+        }
+        {
+            String src = "public record P<T>(@X int a, String... b) implements I { public P { } P(int a) { this(a, null); } "
+                    + "static int s; void f() { } }";
+            JavaSource s = group(RecordDecl.class, src, src);
+            RecordDecl n = first(s, RecordDecl.class);
+            read("n.components()", "@X int a ~ String... b", () -> n.components());
+            read("n.interfaces()", "I", () -> n.interfaces());
+            read("n.typeParameters()", "T", () -> n.typeParameters());
+            read("kinds(n.members())", "ConstructorDecl ConstructorDecl FieldDecl MethodDecl", () -> kinds(n.members()));
+            List<ConstructorDecl> k = n.constructors();
+            read("k.get(0).isCompact()", "true", () -> k.get(0).isCompact());
+            read("k.get(0).name()", "P", () -> k.get(0).name());
+            read("k.get(0).modifiers()", "public", () -> k.get(0).modifiers());
+            read("k.get(0).parameters()", "", () -> k.get(0).parameters());
+            read("k.get(0).body()", "{ }", () -> k.get(0).body());
+            read("k.get(0).edit()", "null", () -> k.get(0).edit());
+            read("k.get(1).isCompact()", "false", () -> k.get(1).isCompact());
+            read("k.get(1).edit() == s.constructors().get(0)", "true", () -> k.get(1).edit() == s.constructors().get(0));
+        }
+        {
+            String src = "@interface Ann { String value() default \"x\"; int[] nums() default {1, 2}; "
+                    + "Other o() default @Other(1); int K = 1; class N { } ; }";
+            JavaSource s = group(AnnotationDecl.class, src, src);
+            AnnotationDecl n = first(s, AnnotationDecl.class);
+            read("n.name()", "Ann", () -> n.name());
+            read("kinds(n.members())", "AnnotationMember AnnotationMember AnnotationMember FieldDecl ClassDecl",
+                    () -> kinds(n.members()));
+            List<AnnotationMember> a = s.find(AnnotationMember.class);
+            read("a.get(0).name()", "value", () -> a.get(0).name());
+            read("a.get(0).type().name()", "String", () -> a.get(0).type().name());
+            read("a.get(0).defaultValue()", "\"x\"", () -> a.get(0).defaultValue());
+            read("kind(a.get(1).defaultValue())", "ArrayInitializer", () -> kind(a.get(1).defaultValue()));
+            read("kind(a.get(2).defaultValue())", "Annotation", () -> kind(a.get(2).defaultValue()));
+            read("n.fields().get(0).names()", "K", () -> n.fields().get(0).names());
+            read("n.fields().get(0).edit()", "null", () -> n.fields().get(0).edit());
+        }
+        {
+            String src = "class A { static { } { } ; public static <T> T f(final T a, int... b) throws E, x.F { return a; } "
+                    + "abstract int g()[]; <T> A(T t) { } private int a = 1, b[]; @X(1) void h(A this, int x) { } }";
+            JavaSource s = group(ClassDecl.class, src, src);
+            ClassDecl n = first(s, ClassDecl.class);
+            read("kinds(n.members())", "Initializer Initializer MethodDecl MethodDecl ConstructorDecl FieldDecl MethodDecl",
+                    () -> kinds(n.members()));
+            read("n.members().get(0).isStatic()", "true", () -> n.members().get(0).isStatic());
+            read("((Initializer) n.members().get(0)).body()", "{ }", () -> ((Initializer) n.members().get(0)).body());
+            read("n.members().get(1).isStatic()", "false", () -> n.members().get(1).isStatic());
+            List<MethodDecl> m = n.methods();
+            read("m.get(0).text()", "public static <T> T f(final T a, int... b) throws E, x.F { return a; }",
+                    () -> m.get(0).text());
+            read("m.get(0).modifiers()", "public static", () -> m.get(0).modifiers());
+            read("m.get(0).typeParameters()", "T", () -> m.get(0).typeParameters());
+            read("m.get(0).returnType().name()", "T", () -> m.get(0).returnType().name());
+            read("m.get(0).parameters()", "final T a ~ int... b", () -> m.get(0).parameters());
+            read("m.get(0).thrown()", "E ~ x.F", () -> m.get(0).thrown());
+            read("kinds(m.get(0).body().statements())", "Return", () -> kinds(m.get(0).body().statements()));
+            read("m.get(0).edit() == s.methods(\"f\").get(0)", "true", () -> m.get(0).edit() == s.methods("f").get(0));
+            read("m.get(1).isAbstract()", "true", () -> m.get(1).isAbstract());
+            read("m.get(1).body()", "null", () -> m.get(1).body());
+            read("m.get(1).returnType().name()", "int", () -> m.get(1).returnType().name());
+            read("m.get(2).parameters()", "int x", () -> m.get(2).parameters());
+            read("m.get(2).annotations()", "@X(1)", () -> m.get(2).annotations());
+            read("n.constructors().get(0).name()", "A", () -> n.constructors().get(0).name());
+            read("n.constructors().get(0).typeParameters()", "T", () -> n.constructors().get(0).typeParameters());
+            read("n.constructors().get(0).parameters()", "T t", () -> n.constructors().get(0).parameters());
+            read("n.constructors().get(0).isCompact()", "false", () -> n.constructors().get(0).isCompact());
+            read("n.fields().get(0).isPrivate()", "true", () -> n.fields().get(0).isPrivate());
+            read("n.fields().get(0).names()", "a b", () -> n.fields().get(0).names());
+            read("n.fields().get(0).variables().get(0).initializer()", "1",
+                    () -> n.fields().get(0).variables().get(0).initializer());
+            read("n.fields().get(0).variables().get(0).type() == n.fields().get(0).type()", "true",
+                    () -> n.fields().get(0).variables().get(0).type() == n.fields().get(0).type());
+        }
+        {
+            String src = "class A { class B { } void t() { class L { } Object o = new Object() { int f; void g() { } }; } }";
+            JavaSource s = group(ClassDecl.class, src, src);
+            ClassDecl n = first(s, ClassDecl.class);
+            read("n.types()", "class B { }", () -> n.types());
+            read("s.find(ClassDecl.class).size()", "3", () -> s.find(ClassDecl.class).size());
+            read("s.find(LocalTypeStatement.class).get(0).declaration().name()", "L",
+                    () -> s.find(LocalTypeStatement.class).get(0).declaration().name());
+            read("s.find(ObjectCreation.class).get(0).hasBody()", "true", () -> s.find(ObjectCreation.class).get(0).hasBody());
+            read("kinds(s.find(ObjectCreation.class).get(0).members())", "FieldDecl MethodDecl",
+                    () -> kinds(s.find(ObjectCreation.class).get(0).members()));
+        }
+        {
+            String src = "class A { void t() { Runnable r = new Runnable() { public void run() { foo(); } }; } }";
+            MethodCall n = first(MethodCall.class, src, src);
+            read("n.enclosing(MethodDecl.class).name()", "run", () -> n.enclosing(MethodDecl.class).name());
+            read("n.enclosing(ClassDecl.class).name()", "A", () -> n.enclosing(ClassDecl.class).name());
+            read("kind(n.enclosing(ObjectCreation.class))", "ObjectCreation", () -> kind(n.enclosing(ObjectCreation.class)));
+        }
+        {
+            String src = "class A { void t() { r = () -> { foo(); }; } }";
+            MethodCall n = first(MethodCall.class, src, src);
+            read("n.enclosing(MethodDecl.class).name()", "t", () -> n.enclosing(MethodDecl.class).name());
+            read("kind(n.enclosing(Lambda.class))", "Lambda", () -> kind(n.enclosing(Lambda.class)));
+        }
+    }
+
+    // ---------------------------------------------------------------- 変わった形のファイル
+
+    private static void unusualFiles() {
+        {
+            JavaSource s = group(CompilationUnit.class, "", "");
+            read("s.ast().text()", "", () -> s.ast().text());
+            read("s.find(AstNode.class)", "", () -> s.find(AstNode.class));
+            read("s.ast().types()", "", () -> s.ast().types());
+            read("s.ast().packageDecl()", "null", () -> s.ast().packageDecl());
+        }
+        {
+            JavaSource s = group(CompilationUnit.class, "// only a comment\n", "// only a comment\\n");
+            read("s.find(AstNode.class)", "", () -> s.find(AstNode.class));
+            read("s.text()", "// only a comment\n", () -> s.text());
+        }
+        {
+            JavaSource s = group(CompilationUnit.class, "@Deprecated package a.b;\n", "@Deprecated package a.b;\\n");
+            read("s.ast().packageDecl().name()", "a.b", () -> s.ast().packageDecl().name());
+            read("s.ast().packageDecl().annotations()", "@Deprecated", () -> s.ast().packageDecl().annotations());
+            read("s.ast().types()", "", () -> s.ast().types());
+        }
+        {
+            JavaSource s = group(CompilationUnit.class, "module a.b { requires c; }\n", "module a.b { requires c; }\\n");
+            read("s.ast().types()", "", () -> s.ast().types());
+            read("s.ast().imports()", "", () -> s.ast().imports());
+        }
+        {
+            JavaSource s = group(CompilationUnit.class, "import a.B;\nmodule a.b { }\n", "import a.B;\\nmodule a.b { }\\n");
+            read("s.ast().imports()", "import a.B;", () -> s.ast().imports());
+        }
+    }
+
+    // ---------------------------------------------------------------- すべての構文と、抜けとつじつま
+
+    /** 抽象でない構文のクラスすべて（65 個）。 */
+    private static final List<Class<? extends AstNode>> CONCRETE_CLASSES = java.util.Arrays.asList(
+            // 共通とファイルの先頭
+            CompilationUnit.class, PackageDecl.class, ImportDecl.class, Type.class, TypeParameter.class, Annotation.class,
+            Parameter.class, Variable.class,
+            // 宣言
+            ClassDecl.class, InterfaceDecl.class, EnumDecl.class, RecordDecl.class, AnnotationDecl.class, MethodDecl.class,
+            ConstructorDecl.class, FieldDecl.class, Initializer.class, EnumConstant.class, AnnotationMember.class,
+            // 文
+            Block.class, LocalVariable.class, LocalTypeStatement.class, ExpressionStatement.class, If.class, For.class,
+            ForEach.class, While.class, DoWhile.class, Try.class, Switch.class, Synchronized.class, Return.class,
+            Throw.class, Yield.class, Break.class, Continue.class, Assert.class, Labeled.class, Empty.class,
+            // 文の部品
+            CatchClause.class, Resource.class, SwitchCase.class,
+            // 式
+            MethodCall.class, ConstructorCall.class, ObjectCreation.class, ArrayCreation.class, ArrayInitializer.class,
+            Name.class, FieldAccess.class, This.class, Super.class, Literal.class, ClassLiteral.class, Parenthesized.class,
+            ArrayAccess.class, Unary.class, Binary.class, Assignment.class, InstanceOf.class, Conditional.class, Cast.class,
+            Lambda.class, MethodReference.class, SwitchExpression.class,
+            // 式の部品
+            MatchPattern.class);
+
+    private static void allSyntax() {
+        java.nio.file.Path file = java.nio.file.Paths.get("src/test/resources/ast/AllSyntax.java");
+        JavaSource all = JavaSource.parse(file);
+
+        // 1. 文法の種類がすべて現れる
+        java.util.Set<Class<?>> seen = new java.util.HashSet<>();
+        collectContextClasses(all.tree(), seen);
+        List<Class<?>> required = new ArrayList<>();
+        for (Class<?> c : JavaParser.class.getDeclaredClasses()) {
+            if (JavaParser.ExpressionContext.class.isAssignableFrom(c) && c != JavaParser.ExpressionContext.class) {
+                required.add(c);
+            }
+        }
+        eq("all syntax: 14 kinds of expressions in the grammar", "14", str(required.size()));
+        required.addAll(java.util.Arrays.asList(
+                JavaParser.MethodDeclarationContext.class, JavaParser.GenericMethodDeclarationContext.class,
+                JavaParser.FieldDeclarationContext.class, JavaParser.ConstructorDeclarationContext.class,
+                JavaParser.GenericConstructorDeclarationContext.class, JavaParser.CompactConstructorDeclarationContext.class,
+                JavaParser.ConstDeclarationContext.class, JavaParser.InterfaceMethodDeclarationContext.class,
+                JavaParser.GenericInterfaceMethodDeclarationContext.class, JavaParser.AnnotationMethodRestContext.class,
+                JavaParser.AnnotationConstantRestContext.class, JavaParser.ClassDeclarationContext.class,
+                JavaParser.InterfaceDeclarationContext.class, JavaParser.EnumDeclarationContext.class,
+                JavaParser.RecordDeclarationContext.class, JavaParser.AnnotationTypeDeclarationContext.class,
+                JavaParser.LocalTypeDeclarationContext.class, JavaParser.EnumConstantContext.class));
+        List<String> missing = new ArrayList<>();
+        for (Class<?> c : required) {
+            if (!seen.contains(c)) {
+                missing.add(c.getSimpleName());
+            }
+        }
+        eq("all syntax: every kind of grammar node appears", "", str(missing));
+
+        // 2. 抽象でないクラスがすべて 1 回以上見つかる
+        eq("all syntax: 65 concrete classes", "65", str(CONCRETE_CLASSES.size()));
+        List<String> notFound = new ArrayList<>();
+        for (Class<? extends AstNode> c : CONCRETE_CLASSES) {
+            boolean found = c == CompilationUnit.class ? all.ast() != null : !all.find(c).isEmpty();
+            if (!found) {
+                notFound.add(c.getSimpleName());
+            }
+        }
+        eq("all syntax: every concrete class is found", "", str(notFound));
+
+        // 3. 形の違うものがそろっている
+        group(AstNode.class, "", "AllSyntax.java");
+        read("all.find(Try.class, t -> t.resources().isEmpty()).isEmpty()", "false",
+                () -> all.find(Try.class, t -> t.resources().isEmpty()).isEmpty());
+        read("all.find(Try.class, t -> !t.resources().isEmpty()).isEmpty()", "false",
+                () -> all.find(Try.class, t -> !t.resources().isEmpty()).isEmpty());
+        read("all.find(SwitchCase.class, c -> c.node().is(JavaParser.SwitchBlockStatementGroupContext.class)).isEmpty()",
+                "false", () -> all.find(SwitchCase.class,
+                        c -> c.node().is(JavaParser.SwitchBlockStatementGroupContext.class)).isEmpty());
+        read("all.find(SwitchCase.class, c -> c.isArrow()).isEmpty()", "false",
+                () -> all.find(SwitchCase.class, c -> c.isArrow()).isEmpty());
+        read("all.find(SwitchCase.class, c -> c.hasNull()).isEmpty()", "false",
+                () -> all.find(SwitchCase.class, c -> c.hasNull()).isEmpty());
+        read("all.find(SwitchCase.class, c -> c.variableName() != null).isEmpty()", "false",
+                () -> all.find(SwitchCase.class, c -> c.variableName() != null).isEmpty());
+        read("all.find(Switch.class, w -> w.cases().get(0).isArrow()).isEmpty()", "false",
+                () -> all.find(Switch.class, w -> !w.cases().isEmpty() && w.cases().get(0).isArrow()).isEmpty());
+        read("all.find(Switch.class, w -> !w.cases().get(0).isArrow()).isEmpty()", "false",
+                () -> all.find(Switch.class, w -> !w.cases().isEmpty() && !w.cases().get(0).isArrow()).isEmpty());
+        read("all.find(ConstructorDecl.class, k -> k.isCompact()).isEmpty()", "false",
+                () -> all.find(ConstructorDecl.class, k -> k.isCompact()).isEmpty());
+        read("all.find(MethodCall.class, c -> c.isQualifiedSuper()).isEmpty()", "false",
+                () -> all.find(MethodCall.class, c -> c.isQualifiedSuper()).isEmpty());
+        read("all.find(ObjectCreation.class, c -> c.type() == null).isEmpty()", "false",
+                () -> all.find(ObjectCreation.class, c -> c.type() == null).isEmpty());
+        read("all.find(InstanceOf.class, i -> i.type() == null && i.pattern().type() == null).isEmpty()", "false",
+                () -> all.find(InstanceOf.class,
+                        i -> i.type() == null && i.pattern() != null && i.pattern().type() == null).isEmpty());
+
+        // 4〜7. 抜けがない、つじつま、例外が出ない、読むだけなら変わらない
+        completeness(file);
+        try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.walk(java.nio.file.Paths.get("src/main/java"))) {
+            for (java.nio.file.Path p : files.filter(f -> f.toString().endsWith(".java"))
+                    .collect(java.util.stream.Collectors.toList())) {
+                completeness(p);
+            }
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** 構文木のノードのクラスを集める。 */
+    private static void collectContextClasses(org.antlr.v4.runtime.tree.ParseTree tree, java.util.Set<Class<?>> seen) {
+        seen.add(tree.getClass());
+        for (int i = 0; i < tree.getChildCount(); i++) {
+            collectContextClasses(tree.getChild(i), seen);
+        }
+    }
+
+    /**
+     * 1 ファイルについて、抜けがない（4）、つじつま（5）、例外が出ない（6）、読むだけなら変わらない（7）を確かめる。
+     * 見つけた問題を並べて、ファイルごとに 1 件と数える。
+     */
+    private static void completeness(java.nio.file.Path file) {
+        List<String> problems = new ArrayList<>();
+        String text;
+        JavaSource s;
+        try {
+            text = Compat.readString(file, java.nio.charset.StandardCharsets.UTF_8);
+            s = JavaSource.parse(text);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        try {
+            checkCovered(s, s.tree(), problems);
+            List<AstNode> nodes = new ArrayList<>();
+            nodes.add(s.ast());
+            nodes.addAll(s.find(AstNode.class));
+            for (AstNode n : nodes) {
+                checkConsistent(n, problems);
+                callAccessors(n, problems);
+            }
+            if (!s.text().equals(text)) {
+                problems.add("text changed");
+            }
+        } catch (RuntimeException e) {
+            problems.add("EXCEPTION: " + e);
+        }
+        List<String> shown = problems.size() > 5 ? problems.subList(0, 5) : problems;
+        eq("completeness: " + file, "", String.join("\n", shown) + (problems.size() > 5 ? "\n..." : ""));
+    }
+
+    /** 4. 構文木のノードが、文法との対応のとおりのクラスになっているか。 */
+    private static void checkCovered(JavaSource s, org.antlr.v4.runtime.tree.ParseTree tree, List<String> problems) {
+        if (!(tree instanceof org.antlr.v4.runtime.ParserRuleContext)) {
+            return;
+        }
+        org.antlr.v4.runtime.ParserRuleContext ctx = (org.antlr.v4.runtime.ParserRuleContext) tree;
+        Class<? extends AstNode> expected = expectedClass(ctx);
+        if (expected != null) {
+            AstNode n = s.astTree().at(ctx);
+            if (!expected.isInstance(n)) {
+                problems.add("gap: " + ctx.getClass().getSimpleName() + " at line " + ctx.getStart().getLine()
+                        + " is " + kind(n) + ", not " + expected.getSimpleName());
+            }
+        }
+        for (int i = 0; i < ctx.getChildCount(); i++) {
+            checkCovered(s, ctx.getChild(i), problems);
+        }
+    }
+
+    /** このノードがなるべきクラス。決まりがなければ null。 */
+    private static Class<? extends AstNode> expectedClass(org.antlr.v4.runtime.ParserRuleContext ctx) {
+        if (ctx instanceof JavaParser.ExpressionContext) {
+            return Expression.class;
+        }
+        if (ctx instanceof JavaParser.StatementContext) {
+            return Statement.class;
+        }
+        if (ctx instanceof JavaParser.BlockStatementContext) {
+            JavaParser.BlockStatementContext b = (JavaParser.BlockStatementContext) ctx;
+            return b.localVariableDeclaration() != null ? LocalVariable.class
+                    : b.localTypeDeclaration() != null ? LocalTypeStatement.class : null;
+        }
+        if (ctx instanceof JavaParser.TypeDeclarationContext || ctx instanceof JavaParser.LocalTypeDeclarationContext) {
+            return TypeDecl.class;
+        }
+        if (ctx instanceof JavaParser.CompactConstructorDeclarationContext) {
+            return ConstructorDecl.class;
+        }
+        if (ctx instanceof JavaParser.EnumConstantContext) {
+            return EnumConstant.class;
+        }
+        if (ctx instanceof JavaParser.ClassBodyDeclarationContext || ctx instanceof JavaParser.InterfaceBodyDeclarationContext
+                || ctx instanceof JavaParser.AnnotationTypeElementDeclarationContext) {
+            boolean semicolonOnly = ctx.getChildCount() == 1 && ctx.getChild(0) instanceof org.antlr.v4.runtime.tree.TerminalNode;
+            return semicolonOnly ? null : Decl.class;
+        }
+        return null;
+    }
+
+    /** 5. 子の parent() が自分で、子の範囲が自分の範囲の中にあり、隣り合う子が順番どおりで重ならないか。 */
+    private static void checkConsistent(AstNode n, List<String> problems) {
+        int previousStop = -1;
+        for (AstNode c : n.children()) {
+            if (c.parent() != n) {
+                problems.add("parent: " + kind(c) + " at line " + c.line() + " under " + kind(n));
+            }
+            int start = c.context.getStart().getTokenIndex();
+            int stop = c.context.getStop().getTokenIndex();
+            if (start < n.context.getStart().getTokenIndex() || stop > n.context.getStop().getTokenIndex()) {
+                problems.add("range: " + kind(c) + " at line " + c.line() + " is outside " + kind(n));
+            }
+            if (start <= previousStop) {
+                problems.add("order: " + kind(c) + " at line " + c.line() + " overlaps the previous child of " + kind(n));
+            }
+            previousStop = stop;
+        }
+    }
+
+    /** 6. 引数なしで戻り値のある public メソッドを、すべて呼ぶ。 */
+    private static void callAccessors(AstNode n, List<String> problems) {
+        for (java.lang.reflect.Method m : n.getClass().getMethods()) {
+            if (m.getParameterCount() != 0 || m.getReturnType() == void.class || m.getDeclaringClass() == Object.class) {
+                continue;
+            }
+            try {
+                m.invoke(n);
+            } catch (java.lang.reflect.InvocationTargetException e) {
+                problems.add("exception: " + kind(n) + "." + m.getName() + "() at line " + n.line() + ": " + e.getCause());
+            } catch (IllegalAccessException e) {
+                problems.add("access: " + kind(n) + "." + m.getName() + "(): " + e);
+            }
+        }
     }
 
     // ---------------------------------------------------------------- 道具
