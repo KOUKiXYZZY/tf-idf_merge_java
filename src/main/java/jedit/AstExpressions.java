@@ -24,7 +24,7 @@ final class AstExpressions {
     private AstExpressions() {
     }
 
-    /** 式のノード（配列の初期値を含む）なら対応するクラス。違えば（またはまだクラスのない switch 式なら）null。 */
+    /** 式のノード（配列の初期値を含む）なら対応するクラス。違えば null。 */
     static AstNode create(JavaSource source, ParserRuleContext context) {
         if (context instanceof JavaParser.PrimaryExpressionContext) {
             JavaParser.PrimaryContext p = ((JavaParser.PrimaryExpressionContext) context).primary();
@@ -91,6 +91,9 @@ final class AstExpressions {
         if (context instanceof JavaParser.CastExpressionContext) {
             return new Cast(source, context);
         }
+        if (context instanceof JavaParser.ExpressionSwitchContext) {
+            return new SwitchExpression(source, context);
+        }
         if (context instanceof JavaParser.ExpressionLambdaContext) {
             return new Lambda(source, context);
         }
@@ -102,7 +105,7 @@ final class AstExpressions {
             boolean array = ((JavaParser.AnnotationValueContext) context).LBRACE() != null;
             return array ? new ArrayInitializer(source, context) : null;
         }
-        return null; // switch 式は後のタスク
+        return null;
     }
 
     /** 名前と実引数の有無で、呼び出しかフィールドの参照のクラスを作る。 */

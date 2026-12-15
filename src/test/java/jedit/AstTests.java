@@ -24,6 +24,11 @@ public final class AstTests {
         lambdas();
         types();
         annotationsAndParameters();
+        statements();
+        loops();
+        tries();
+        switches();
+        jumps();
 
         System.out.println(passed + " passed, " + failed + " failed");
         System.out.println(failed == 0 ? "ALL PASSED" : "FAILED");
@@ -571,6 +576,314 @@ public final class AstTests {
         {
             JavaSource s = group(Parameter.class, C("void h(A this, int x) { }"), "void h(A this, int x) { }");
             read("s.find(Parameter.class)", "int x", () -> s.find(Parameter.class));
+        }
+    }
+
+    // ---------------------------------------------------------------- ブロック、ローカル変数、式の文、if
+
+    private static void statements() {
+        {
+            JavaSource s = group(Block.class, S("{ a(); b(); }"), "{ a(); b(); }");
+            Block n = first(s, Block.class);
+            read("s.find(Block.class).size()", "2", () -> s.find(Block.class).size());
+            read("kinds(n.statements())", "Block", () -> kinds(n.statements()));
+            read("s.find(Block.class).get(1).statements()", "a(); ~ b();", () -> s.find(Block.class).get(1).statements());
+            read("n.node().is(JavaParser.BlockContext.class)", "true", () -> n.node().is(JavaParser.BlockContext.class));
+            read("s.find(Block.class).get(1).node().is(JavaParser.StatementContext.class)", "true",
+                    () -> s.find(Block.class).get(1).node().is(JavaParser.StatementContext.class));
+        }
+        {
+            LocalVariable n = first(LocalVariable.class, S("final int a = 1, b[];"), "final int a = 1, b[];");
+            read("n.text()", "final int a = 1, b[];", () -> n.text());
+            read("n.type().name()", "int", () -> n.type().name());
+            read("n.isFinal()", "true", () -> n.isFinal());
+            read("n.variables()", "a = 1 ~ b[]", () -> n.variables());
+            read("n.variables().get(0).name()", "a", () -> n.variables().get(0).name());
+            read("n.variables().get(0).initializer()", "1", () -> n.variables().get(0).initializer());
+            read("n.variables().get(1).name()", "b", () -> n.variables().get(1).name());
+            read("n.variables().get(1).arrayDimensions()", "1", () -> n.variables().get(1).arrayDimensions());
+            read("n.variables().get(1).initializer()", "null", () -> n.variables().get(1).initializer());
+            read("n.variables().get(0).type() == n.type()", "true", () -> n.variables().get(0).type() == n.type());
+        }
+        {
+            LocalVariable n = first(LocalVariable.class, S("var v = 2;"), "var v = 2;");
+            read("n.type()", "null", () -> n.type());
+            read("n.variables().size()", "1", () -> n.variables().size());
+            read("n.variables().get(0).name()", "v", () -> n.variables().get(0).name());
+            read("n.variables().get(0).initializer()", "2", () -> n.variables().get(0).initializer());
+            read("n.variables().get(0).type()", "null", () -> n.variables().get(0).type());
+        }
+        {
+            LocalVariable n = first(LocalVariable.class, S("@X List<String> xs;"), "@X List<String> xs;");
+            read("n.annotations()", "@X", () -> n.annotations());
+            read("n.isFinal()", "false", () -> n.isFinal());
+        }
+        {
+            LocalTypeStatement n = first(LocalTypeStatement.class, S("class L { }"), "class L { }");
+            read("n.text()", "class L { }", () -> n.text());
+        }
+        {
+            JavaSource s = group(ExpressionStatement.class, S("foo(bar());"), "foo(bar());");
+            ExpressionStatement n = first(s, ExpressionStatement.class);
+            read("n.text()", "foo(bar());", () -> n.text());
+            read("kind(n.expression())", "MethodCall", () -> kind(n.expression()));
+            read("s.find(MethodCall.class).get(0).statement()", "foo(bar());",
+                    () -> s.find(MethodCall.class).get(0).statement());
+            read("s.find(MethodCall.class).get(1).statement()", "null", () -> s.find(MethodCall.class).get(1).statement());
+        }
+        {
+            MethodCall n = first(MethodCall.class, S("int v = calc();"), "int v = calc();");
+            read("n.statement()", "null", () -> n.statement());
+        }
+        {
+            String statement = "if (a) b(); else if (c) d(); else { e(); }";
+            JavaSource s = group(If.class, S(statement), statement);
+            If n = first(s, If.class);
+            read("n.condition()", "a", () -> n.condition());
+            read("n.thenBranch()", "b();", () -> n.thenBranch());
+            read("kind(n.thenBranch())", "ExpressionStatement", () -> kind(n.thenBranch()));
+            read("kind(n.elseBranch())", "If", () -> kind(n.elseBranch()));
+            read("((If) n.elseBranch()).condition()", "c", () -> ((If) n.elseBranch()).condition());
+            read("kind(((If) n.elseBranch()).elseBranch())", "Block", () -> kind(((If) n.elseBranch()).elseBranch()));
+            read("s.find(If.class).size()", "2", () -> s.find(If.class).size());
+            read("n.thenBranch().parent() == n", "true", () -> n.thenBranch().parent() == n);
+        }
+        {
+            If n = first(If.class, S("if (a) b();"), "if (a) b();");
+            read("n.elseBranch()", "null", () -> n.elseBranch());
+        }
+        {
+            Lambda n = first(Lambda.class, E("(a, b) -> { }"), "(a, b) -> { }");
+            read("kind(n.body())", "Block", () -> kind(n.body()));
+        }
+        {
+            JavaSource s = group(Variable.class, E("a instanceof final String t"), "a instanceof final String t");
+            read("s.find(Variable.class)", "", () -> s.find(Variable.class));
+        }
+    }
+
+    // ---------------------------------------------------------------- for、拡張 for、while、do
+
+    private static void loops() {
+        {
+            String statement = "for (int i = 0, j = 1; i < 3; i++, j--) { }";
+            For n = first(For.class, S(statement), statement);
+            read("kinds(n.init())", "Variable Variable", () -> kinds(n.init()));
+            read("n.init()", "i = 0 ~ j = 1", () -> n.init());
+            read("((Variable) n.init().get(0)).type().name()", "int", () -> ((Variable) n.init().get(0)).type().name());
+            read("n.condition()", "i < 3", () -> n.condition());
+            read("n.update()", "i++ ~ j--", () -> n.update());
+            read("kind(n.body())", "Block", () -> kind(n.body()));
+        }
+        {
+            For n = first(For.class, S("for (i = 0; ; ) foo();"), "for (i = 0; ; ) foo();");
+            read("kinds(n.init())", "Assignment", () -> kinds(n.init()));
+            read("n.condition()", "null", () -> n.condition());
+            read("n.update()", "", () -> n.update());
+            read("n.body()", "foo();", () -> n.body());
+        }
+        {
+            For n = first(For.class, S("for (var i = 0; ; ) foo();"), "for (var i = 0; ; ) foo();");
+            read("kinds(n.init())", "Variable", () -> kinds(n.init()));
+            read("((Variable) n.init().get(0)).name()", "i", () -> ((Variable) n.init().get(0)).name());
+            read("((Variable) n.init().get(0)).type()", "null", () -> ((Variable) n.init().get(0)).type());
+            read("((Variable) n.init().get(0)).initializer()", "0", () -> ((Variable) n.init().get(0)).initializer());
+        }
+        {
+            String statement = "for (final String e : xs) foo();";
+            JavaSource s = group(ForEach.class, S(statement), statement);
+            ForEach n = first(s, ForEach.class);
+            read("n.variableName()", "e", () -> n.variableName());
+            read("n.variableType().name()", "String", () -> n.variableType().name());
+            read("n.iterable()", "xs", () -> n.iterable());
+            read("n.body()", "foo();", () -> n.body());
+            read("s.find(For.class)", "", () -> s.find(For.class));
+        }
+        {
+            ForEach n = first(ForEach.class, S("for (var e : xs) foo();"), "for (var e : xs) foo();");
+            read("n.variableType()", "null", () -> n.variableType());
+        }
+        {
+            While n = first(While.class, S("while (a) { }"), "while (a) { }");
+            read("n.condition()", "a", () -> n.condition());
+            read("kind(n.body())", "Block", () -> kind(n.body()));
+        }
+        {
+            JavaSource s = group(DoWhile.class, S("do foo(); while (a);"), "do foo(); while (a);");
+            DoWhile n = first(s, DoWhile.class);
+            read("n.body()", "foo();", () -> n.body());
+            read("n.condition()", "a", () -> n.condition());
+            read("s.find(While.class)", "", () -> s.find(While.class));
+        }
+    }
+
+    // ---------------------------------------------------------------- try、synchronized
+
+    private static void tries() {
+        {
+            String statement = "try (R r = open(); var q = open2(); other) { a(); } catch (final A | b.B e) { } finally { c(); }";
+            Try n = first(Try.class, S(statement), statement);
+            read("n.resources()", "R r = open() ~ var q = open2() ~ other", () -> n.resources());
+            read("n.block()", "{ a(); }", () -> n.block());
+            read("n.catches().size()", "1", () -> n.catches().size());
+            read("n.finallyBlock()", "{ c(); }", () -> n.finallyBlock());
+            read("n.resources().get(0).name()", "r", () -> n.resources().get(0).name());
+            read("n.resources().get(0).type().name()", "R", () -> n.resources().get(0).type().name());
+            read("n.resources().get(0).initializer()", "open()", () -> n.resources().get(0).initializer());
+            read("n.resources().get(1).name()", "q", () -> n.resources().get(1).name());
+            read("n.resources().get(1).type()", "null", () -> n.resources().get(1).type());
+            read("n.resources().get(2).name()", "other", () -> n.resources().get(2).name());
+            read("n.resources().get(2).type()", "null", () -> n.resources().get(2).type());
+            read("n.resources().get(2).initializer()", "null", () -> n.resources().get(2).initializer());
+            read("n.catches().get(0).parameterName()", "e", () -> n.catches().get(0).parameterName());
+            read("n.catches().get(0).exceptionTypes()", "A ~ b.B", () -> n.catches().get(0).exceptionTypes());
+            read("n.catches().get(0).body()", "{ }", () -> n.catches().get(0).body());
+        }
+        {
+            Try n = first(Try.class, S("try { } finally { }"), "try { } finally { }");
+            read("n.resources()", "", () -> n.resources());
+            read("n.catches()", "", () -> n.catches());
+            read("n.finallyBlock()", "{ }", () -> n.finallyBlock());
+        }
+        {
+            Synchronized n = first(Synchronized.class, S("synchronized (lock) { }"), "synchronized (lock) { }");
+            read("n.lock()", "lock", () -> n.lock());
+            read("n.body()", "{ }", () -> n.body());
+        }
+    }
+
+    // ---------------------------------------------------------------- switch（文と式）
+
+    private static void switches() {
+        {
+            String statement = "switch (v) { case 1: case 2: foo(); break; default: bar(); }";
+            Switch n = first(Switch.class, S(statement), statement);
+            read("n.selector()", "v", () -> n.selector());
+            read("n.cases().size()", "2", () -> n.cases().size());
+            read("n.cases().get(0).labels()", "1 ~ 2", () -> n.cases().get(0).labels());
+            read("n.cases().get(0).isDefault()", "false", () -> n.cases().get(0).isDefault());
+            read("n.cases().get(0).isArrow()", "false", () -> n.cases().get(0).isArrow());
+            read("n.cases().get(0).statements()", "foo(); ~ break;", () -> n.cases().get(0).statements());
+            read("n.cases().get(1).isDefault()", "true", () -> n.cases().get(1).isDefault());
+            read("n.cases().get(1).labels()", "", () -> n.cases().get(1).labels());
+            read("n.cases().get(1).statements()", "bar();", () -> n.cases().get(1).statements());
+        }
+        {
+            String statement = "switch (v) { case 1, 2 -> foo(); default -> { bar(); } }";
+            Switch n = first(Switch.class, S(statement), statement);
+            read("n.cases().get(0).labels()", "1 ~ 2", () -> n.cases().get(0).labels());
+            read("n.cases().get(0).isArrow()", "true", () -> n.cases().get(0).isArrow());
+            read("kinds(n.cases().get(0).statements())", "ExpressionStatement",
+                    () -> kinds(n.cases().get(0).statements()));
+            read("n.cases().get(1).isDefault()", "true", () -> n.cases().get(1).isDefault());
+            read("kinds(n.cases().get(1).statements())", "Block", () -> kinds(n.cases().get(1).statements()));
+        }
+        {
+            String statement = "switch (v) { case 1: case 2: foo(); case 3: }";
+            Switch n = first(Switch.class, S(statement), statement);
+            read("n.cases().size()", "3", () -> n.cases().size());
+            read("n.cases().get(0).statements()", "", () -> n.cases().get(0).statements());
+            read("n.cases().get(0).isArrow()", "false", () -> n.cases().get(0).isArrow());
+        }
+        {
+            Switch n = first(Switch.class, S("switch (v) { case 1 }"), "switch (v) { case 1 }");
+            read("n.cases().size()", "1", () -> n.cases().size());
+            read("n.cases().get(0).labels()", "1", () -> n.cases().get(0).labels());
+            read("n.cases().get(0).statements()", "", () -> n.cases().get(0).statements());
+        }
+        {
+            String statement = "switch (o) { case String t: foo(); break; }";
+            Switch n = first(Switch.class, S(statement), statement);
+            read("kinds(n.cases().get(0).labels())", "Type", () -> kinds(n.cases().get(0).labels()));
+            read("n.cases().get(0).variableName()", "t", () -> n.cases().get(0).variableName());
+        }
+        {
+            String statement = "switch (o) { case String t -> foo(); case Point(int a, int b) when a > 0 -> bar(); }";
+            Switch n = first(Switch.class, S(statement), statement);
+            read("kinds(n.cases().get(0).labels())", "MatchPattern", () -> kinds(n.cases().get(0).labels()));
+            read("n.cases().get(0).variableName()", "null", () -> n.cases().get(0).variableName());
+            read("((MatchPattern) n.cases().get(0).labels().get(0)).variableName()", "t",
+                    () -> ((MatchPattern) n.cases().get(0).labels().get(0)).variableName());
+            read("n.cases().get(0).guard()", "null", () -> n.cases().get(0).guard());
+            read("n.cases().get(1).guard()", "a > 0", () -> n.cases().get(1).guard());
+            read("((MatchPattern) n.cases().get(1).labels().get(0)).components()", "int a ~ int b",
+                    () -> ((MatchPattern) n.cases().get(1).labels().get(0)).components());
+        }
+        {
+            String statement = "switch (v) { case null -> foo(); case null, default -> bar(); }";
+            Switch n = first(Switch.class, S(statement), statement);
+            read("n.cases().get(0).hasNull()", "true", () -> n.cases().get(0).hasNull());
+            read("kinds(n.cases().get(0).labels())", "Literal", () -> kinds(n.cases().get(0).labels()));
+            read("n.cases().get(0).isDefault()", "false", () -> n.cases().get(0).isDefault());
+            read("n.cases().get(1).hasNull()", "true", () -> n.cases().get(1).hasNull());
+            read("n.cases().get(1).isDefault()", "true", () -> n.cases().get(1).isDefault());
+            read("n.cases().get(1).labels()", "", () -> n.cases().get(1).labels());
+        }
+        {
+            String statement = "switch (v) { case 1 -> foo(); };";
+            JavaSource s = group(ExpressionStatement.class, S(statement), statement);
+            ExpressionStatement n = first(s, ExpressionStatement.class);
+            read("kind(n.expression())", "SwitchExpression", () -> kind(n.expression()));
+            read("s.find(Switch.class)", "", () -> s.find(Switch.class));
+        }
+        {
+            String member = "int t() { return switch (v) { case 1 -> 2; default -> { yield 3; } }; }";
+            JavaSource s = group(SwitchExpression.class, C(member), member);
+            SwitchExpression n = first(s, SwitchExpression.class);
+            read("n.selector()", "v", () -> n.selector());
+            read("n.cases().size()", "2", () -> n.cases().size());
+            read("kinds(n.cases().get(0).statements())", "ExpressionStatement",
+                    () -> kinds(n.cases().get(0).statements()));
+            read("s.find(Yield.class).get(0).value()", "3", () -> s.find(Yield.class).get(0).value());
+        }
+    }
+
+    // ---------------------------------------------------------------- return、throw、break、continue、assert、ラベル、空の文
+
+    private static void jumps() {
+        {
+            Return n = first(Return.class, S("return;"), "return;");
+            read("n.value()", "null", () -> n.value());
+        }
+        {
+            Return n = first(Return.class, S("return a;"), "return a;");
+            read("n.value()", "a", () -> n.value());
+        }
+        {
+            Throw n = first(Throw.class, S("throw new E();"), "throw new E();");
+            read("kind(n.value())", "ObjectCreation", () -> kind(n.value()));
+        }
+        {
+            String statement = "outer: while (true) { break outer; }";
+            Break n = first(Break.class, S(statement), statement);
+            read("n.label()", "outer", () -> n.label());
+        }
+        {
+            Break n = first(Break.class, S("while (true) { break; }"), "while (true) { break; }");
+            read("n.label()", "null", () -> n.label());
+        }
+        {
+            Continue n = first(Continue.class, S("while (true) { continue; }"), "while (true) { continue; }");
+            read("n.label()", "null", () -> n.label());
+        }
+        {
+            Assert n = first(Assert.class, S("assert a : b;"), "assert a : b;");
+            read("n.condition()", "a", () -> n.condition());
+            read("n.message()", "b", () -> n.message());
+        }
+        {
+            Assert n = first(Assert.class, S("assert a;"), "assert a;");
+            read("n.message()", "null", () -> n.message());
+        }
+        {
+            String statement = "outer: while (true) { break outer; }";
+            Labeled n = first(Labeled.class, S(statement), statement);
+            read("n.label()", "outer", () -> n.label());
+            read("kind(n.statement())", "While", () -> kind(n.statement()));
+        }
+        {
+            JavaSource s = group(Empty.class, S(";"), ";");
+            read("s.find(Empty.class).size()", "1", () -> s.find(Empty.class).size());
         }
     }
 

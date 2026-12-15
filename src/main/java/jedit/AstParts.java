@@ -10,7 +10,7 @@ import org.antlr.v4.runtime.tree.TerminalNode;
 import jedit.parser.JavaParser;
 
 /**
- * 型、アノテーション、仮引数、型引数の宣言、パターンのノードから、それを指すクラスを決める。
+ * 型、アノテーション、仮引数、型引数の宣言、パターン、変数のノードから、それを指すクラスを決める。
  *
  * 型は書かれる所ごとに文法のノードが違う（typeTypeOrVoid、typeArgument、typeType、throws と catch の qualifiedName、
  * new の後ろの createdName、try の資源の classOrInterfaceType、{@code T::new} の classType）。
@@ -64,6 +64,17 @@ final class AstParts {
         }
         if (context instanceof JavaParser.IdentifierContext) {
             return parent instanceof JavaParser.LambdaParametersContext ? new Parameter(source, context) : null;
+        }
+        if (context instanceof JavaParser.VariableDeclaratorContext) {
+            // パターンの中の変数（instanceof final String s の s）は Variable にしない
+            return parent.getParent() instanceof JavaParser.PatternContext ? null : new Variable(source, context);
+        }
+        if (context instanceof JavaParser.ConstantDeclaratorContext) {
+            return new Variable(source, context);
+        }
+        if (context instanceof JavaParser.LocalVariableDeclarationContext) {
+            // var x = ... の形だけ。型を書く形は、中の variableDeclarator が Variable になる
+            return ((JavaParser.LocalVariableDeclarationContext) context).VAR() != null ? new Variable(source, context) : null;
         }
         return null;
     }

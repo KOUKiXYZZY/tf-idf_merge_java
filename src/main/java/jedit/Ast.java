@@ -53,7 +53,10 @@ final class Ast {
     /** このノードを指すクラスを、種類ごとの決め方で順に試し、最初に決まったものを返す。どれでもなければ null。 */
     private AstNode create(ParserRuleContext context) {
         AstNode node = AstExpressions.create(source, context);
-        return node != null ? node : AstParts.create(source, context);
+        if (node == null) {
+            node = AstParts.create(source, context);
+        }
+        return node != null ? node : AstStatements.create(source, context);
     }
 
     /** ファイル全体。 */
