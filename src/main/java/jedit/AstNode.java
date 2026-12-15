@@ -7,6 +7,8 @@ import java.util.function.Predicate;
 
 import org.antlr.v4.runtime.ParserRuleContext;
 
+import jedit.parser.JavaParser;
+
 /**
  * 構文のクラス（MethodCall、If など）すべての親。文法の木のノードを 1 つ指す（以下「指すノード」）。
  * text() と編集の範囲は、指すノードの範囲になる。同じ構文には常に同じオブジェクトが返る。
@@ -19,6 +21,8 @@ public abstract class AstNode {
     AstNode parent;
     /** 構文としての子。Ast が木を作るときに、出てくる順に足す。 */
     final List<AstNode> children = new ArrayList<>();
+    /** node().remove() 以外の方法で消したか（markRemoved）。 */
+    private boolean removed;
 
     AstNode(JavaSource source, ParserRuleContext context) {
         this.source = source;
@@ -88,10 +92,70 @@ public abstract class AstNode {
         return source.node(context);
     }
 
-    /** この構文の記述を code に置き換える（Node.replace と同じ決まり）。 */
+    /**
+     * この構文の記述を code に置き換える（Node.replace と同じ決まり）。
+     * remove() と両方呼ばれたら、呼んだ順に関係なく remove() が優先する。
+     */
     public AstNode replace(String code) {
-        node().replace(code);
+        if (!removed) {
+            node().replace(code);
+        }
         return this;
+    }
+
+    /**
+     * この構文の記述を other の元の記述で置き換える。this を返す。
+     * 式を式で置き換えて意味が変わりうるとき（演算子の項など）は、other の記述をかっこで囲む。
+     * 文そのものである式（{@code foo();} の {@code foo()}）は、文にできる式（呼び出し、new、代入、++ / --）でしか置き換えられない。
+     * それ以外は UnsupportedOperationException。
+     */
+    public AstNode replaceWith(AstNode other) {
+        if (this instanceof Expression && ((Expression) this).statement() != null && !canBeStatement(other)) {
+            throw new UnsupportedOperationException(
+                    other.getClass().getSimpleName() + " cannot be written as a statement: " + other.text());
+        }
+        String code = other.text();
+        return replace(needsParentheses(other) ? "(" + code + ")" : code);
+    }
+
+    /** 式だけで文にできる種類か（呼び出し、new、代入、++ / --）。 */
+    private static boolean canBeStatement(AstNode node) {
+        if (node instanceof Unary) {
+            String operator = ((Unary) node).operator();
+            return operator.equals("++") || operator.equals("--");
+        }
+        return node instanceof MethodCall || node instanceof ConstructorCall || node instanceof ObjectCreation
+                || node instanceof Assignment;
+    }
+
+    /**
+     * this を other で置き換えるとき、other をかっこで囲むか。
+     * this が演算子などの式の部品（添字と代入の右辺を除く）で、other がそれ自身で 1 つにまとまった形（名前、呼び出し、. や [] の参照など）でないとき。
+     */
+    private boolean needsParentheses(AstNode other) {
+        if (!(this instanceof Expression) || !(other instanceof Expression)
+                || !(context.getParent() instanceof JavaParser.ExpressionContext)) {
+            return false;
+        }
+        AstNode outer = source.astTree().at(context.getParent());
+        if (outer instanceof ArrayAccess && ((ArrayAccess) outer).index() == this
+                || outer instanceof Assignment && ((Assignment) outer).value() == this) {
+            return false;
+        }
+        ParserRuleContext o = other.context;
+        return !(o instanceof JavaParser.PrimaryExpressionContext
+                || o instanceof JavaParser.SquareBracketExpressionContext
+                || o instanceof JavaParser.MemberReferenceExpressionContext
+                || o instanceof JavaParser.MethodCallExpressionContext);
+    }
+
+    /**
+     * remove() を node().remove() 以外の方法で行ったことを覚える。
+     * それまでの置き換えを取り消し、以後の replace / replaceWith は記録しない（remove が優先する決まりを Node と同じにする）。
+     */
+    final void markRemoved() {
+        removed = true;
+        node().replace(null);
     }
 
     /** この構文を消す。この種類ではできないので UnsupportedOperationException。 */
@@ -109,8 +173,14 @@ public abstract class AstNode {
         throw unsupported("insertAfter");
     }
 
-    private UnsupportedOperationException unsupported(String operation) {
+    final UnsupportedOperationException unsupported(String operation) {
         return new UnsupportedOperationException(operation + " is not supported for " + getClass().getSimpleName());
+    }
+
+    /** この場所ではできない操作の例外。reason はできない理由。 */
+    final UnsupportedOperationException unsupported(String operation, String reason) {
+        return new UnsupportedOperationException(operation + " is not supported for "
+                + getClass().getSimpleName() + " " + reason);
     }
 
     /** context を指す AstNode が kind なら、それを返す。context が null か、そうでなければ null。 */

@@ -47,6 +47,30 @@ public final class ObjectCreation extends Expression {
         return classCreatorRest().classBody() != null;
     }
 
+    /** この生成の CallEdit（creations() が返すものと同じ）。 */
+    public CallEdit edit() {
+        JavaParser.InnerCreatorContext inner = innerCreator();
+        return source.callAt(inner != null ? inner : creator());
+    }
+
+    /** 末尾に実引数を追加する（CallEdit.addArgument に回す）。 */
+    public ObjectCreation addArgument(String code) {
+        requireEdit(edit(), "addArgument").addArgument(code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の前に実引数を追加する（CallEdit.addArgument に回す）。 */
+    public ObjectCreation addArgument(int index, String code) {
+        requireEdit(edit(), "addArgument").addArgument(index, code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の実引数を削除する（CallEdit.removeArgument に回す）。 */
+    public ObjectCreation removeArgument(int index) {
+        requireEdit(edit(), "removeArgument").removeArgument(index);
+        return this;
+    }
+
     private JavaParser.CreatorContext creator() {
         return ((JavaParser.ObjectCreationExpressionContext) context).creator();
     }

@@ -28,4 +28,31 @@ public final class ConstructorCall extends Expression {
     public List<Expression> arguments() {
         return MethodCall.arguments(this, context);
     }
+
+    /**
+     * この呼び出しの CallEdit（calls() が返すものと同じ）。
+     * CallEdit のない形（{@code <T>this(...)}、{@code <T>super(...)}）なら null で、
+     * そのときの addArgument / removeArgument は UnsupportedOperationException。
+     */
+    public CallEdit edit() {
+        return source.callAt(AstExpressions.invocation(context));
+    }
+
+    /** 末尾に実引数を追加する（CallEdit.addArgument に回す）。edit() が null なら UnsupportedOperationException。 */
+    public ConstructorCall addArgument(String code) {
+        requireEdit(edit(), "addArgument").addArgument(code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の前に実引数を追加する（CallEdit.addArgument に回す）。edit() が null なら UnsupportedOperationException。 */
+    public ConstructorCall addArgument(int index, String code) {
+        requireEdit(edit(), "addArgument").addArgument(index, code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の実引数を削除する（CallEdit.removeArgument に回す）。edit() が null なら UnsupportedOperationException。 */
+    public ConstructorCall removeArgument(int index) {
+        requireEdit(edit(), "removeArgument").removeArgument(index);
+        return this;
+    }
 }

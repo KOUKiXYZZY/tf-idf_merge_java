@@ -29,6 +29,7 @@ public final class AstTests {
         tries();
         switches();
         jumps();
+        rewrites();
 
         System.out.println(passed + " passed, " + failed + " failed");
         System.out.println(failed == 0 ? "ALL PASSED" : "FAILED");
@@ -885,6 +886,224 @@ public final class AstTests {
             JavaSource s = group(Empty.class, S(";"), ";");
             read("s.find(Empty.class).size()", "1", () -> s.find(Empty.class).size());
         }
+    }
+
+    // ---------------------------------------------------------------- 式と文の書き換え
+
+    private static void rewrites() {
+        edit("replaceWith: receiver goes too", S("x = obj.wrap(a);"), S("x = a;"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: parentheses for an operand", S("y = wrap(a + b) * 2;"), S("y = (a + b) * 2;"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: parentheses for a receiver", S("y = wrap(a + b).trim();"), S("y = (a + b).trim();"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: none for a name or a member", S("y = wrap(a.b).trim();"), S("y = a.b.trim();"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: none in an argument", S("use(wrap(a + b));"), S("use(a + b);"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: none in an initializer", S("int v = wrap(a + b);"), S("int v = a + b;"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: none on the right of an assignment", S("y = wrap(a + b);"), S("y = a + b;"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: none in a condition", S("if (wrap(a || b)) { }"), S("if (a || b) { }"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: none in an index", S("y = arr[wrap(i + 1)];"), S("y = arr[i + 1];"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: unary inside unary", S("y = -wrap(-z);"), S("y = -(-z);"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: statement stays a statement (call)", S("wrap(foo(1));"), S("foo(1);"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: statement stays a statement (increment)", S("wrap(i++);"), S("i++;"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: nested calls, outer wins", S("y = wrap(wrap(a));"), S("y = wrap(a);"),
+                s -> s.find(MethodCall.class, c -> c.name().equals("wrap")).forEach(c -> unwrap(c)));
+        edit("replaceWith: edits inside are dropped", S("y = wrap(foo(1));"), S("y = foo(1);"), s -> {
+            unwrap(call(s, "wrap"));
+            call(s, "foo").rename("g");
+        });
+        edit("replaceWith: lambda body", S("list.forEach(v -> wrap(v));"), S("list.forEach(v -> v);"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: a statement with its part", S("if (a) { b(); }"), S("{ b(); }"), s -> {
+            If i = s.find(If.class).get(0);
+            i.replaceWith(i.thenBranch());
+        });
+
+        edit("statement remove: the line goes", S("a();\n        b();"), S("b();"),
+                s -> s.find(ExpressionStatement.class).get(0).remove());
+        edit("statement remove: local variable", S("int v = 1;\n        b();"), S("b();"),
+                s -> s.find(LocalVariable.class).get(0).remove());
+        edit("statement remove: block written as a statement", S("{ a(); }\n        b();"), S("b();"),
+                s -> s.find(Block.class).get(1).remove());
+        edit("statement remove: body without braces", S("if (x) foo();"), S("if (x) {}"),
+                s -> s.find(ExpressionStatement.class).get(0).remove());
+        edit("statement remove: after else", S("if (x) { a(); } else b();"), S("if (x) { a(); }"),
+                s -> s.find(ExpressionStatement.class).get(1).remove());
+        edit("statement remove: middle of a line", S("if (x) { a(); b(); }"), S("if (x) { b(); }"),
+                s -> s.find(ExpressionStatement.class).get(0).remove());
+        edit("statement remove: arrow case of a switch statement",
+                S("switch (v) { case 1 -> foo(); default -> bar(); }"),
+                S("switch (v) { case 1 -> {} default -> bar(); }"),
+                s -> s.find(ExpressionStatement.class).get(0).remove());
+
+        edit("remove wins over replace: a statement", S("a();\n        b();"), S("b();"), s -> {
+            Statement st = s.find(ExpressionStatement.class).get(0);
+            st.remove();
+            st.replace("c();");
+        });
+        edit("remove wins over replace: arrow case", S("switch (v) { case 1 -> foo(); default -> bar(); }"),
+                S("switch (v) { case 1 -> {} default -> bar(); }"), s -> {
+                    Statement st = s.find(ExpressionStatement.class).get(0);
+                    st.remove();
+                    st.replace("baz();");
+                });
+        edit("remove wins over replace: the only argument", S("use(wrap(a));"), S("use();"), s -> {
+            MethodCall c = call(s, "wrap");
+            c.replace("b");
+            c.remove();
+        });
+
+        edit("insertBefore: new line", S("a();"), S("b();\n        a();"),
+                s -> s.find(ExpressionStatement.class).get(0).insertBefore("b();"));
+        edit("insertAfter: new line", S("a();"), S("a();\n        c();"),
+                s -> s.find(ExpressionStatement.class).get(0).insertAfter("c();"));
+        edit("insertBefore: middle of a line", S("if (x) { a(); b(); }"), S("if (x) { a(); c(); b(); }"),
+                s -> s.find(ExpressionStatement.class).get(1).insertBefore("c();"));
+        edit("insertBefore: under a colon case",
+                S("switch (v) {\n        case 1:\n            foo();\n            break;\n        }"),
+                S("switch (v) {\n        case 1:\n            bar();\n            foo();\n            break;\n        }"),
+                s -> s.find(ExpressionStatement.class).get(0).insertBefore("bar();"));
+
+        edit("expression remove: a statement", S("foo();\n        b();"), S("b();"),
+                s -> call(s, "foo").remove());
+        edit("expression remove: an argument", S("use(a, wrap(b), c);"), S("use(a, c);"),
+                s -> call(s, "wrap").remove());
+        edit("expression remove: an argument of new", S("y = new C(a, b);"), S("y = new C(a);"),
+                s -> s.find(Name.class, n -> n.name().equals("b")).get(0).remove());
+
+        edit("block insert: another block", S("if (x) {\n            a();\n        }"),
+                S("if (x) {\n            s();\n            a();\n            e();\n        }"),
+                s -> ((Block) s.find(If.class).get(0).thenBranch()).insertAtStart("s();").insertAtEnd("e();"));
+        edit("block insert: empty block on one line", S("while (x) { }"), S("while (x) {\n            a();\n        }"),
+                s -> ((Block) s.find(While.class).get(0).body()).insertAtStart("a();"));
+        edit("block insert: lambda body", S("r = () -> {\n            a();\n        };"),
+                S("r = () -> {\n            a();\n            b();\n        };"),
+                s -> ((Block) s.find(Lambda.class).get(0).body()).insertAtEnd("b();"));
+        edit("block insert: method body, mixed with MethodEdit", S("a();"), S("s();\n        a();\n        e();"), s -> {
+            s.find(Block.class).get(0).insertAtStart("s();");
+            s.methods("t").get(0).insertAtEnd("e();");
+        });
+        edit("block insert: CRLF and tabs",
+                "class A {\r\n\tvoid t() {\r\n\t\tif (x) {\r\n\t\t\ta();\r\n\t\t}\r\n\t}\r\n}\r\n",
+                "class A {\r\n\tvoid t() {\r\n\t\tif (x) {\r\n\t\t\ts();\r\n\t\t\ta();\r\n\t\t\te();\r\n\t\t}\r\n\t}\r\n}\r\n",
+                s -> ((Block) s.find(If.class).get(0).thenBranch()).insertAtStart("s();").insertAtEnd("e();"));
+
+        edit("call: rename", S("y = obj.bar(1) + bar(2);"), S("y = obj.qux(1) + qux(2);"),
+                s -> s.find(MethodCall.class).forEach(c -> c.rename("qux")));
+        edit("call: arguments", S("obj.bar(1, 2);"), S("obj.bar(z, 2, x);"),
+                s -> call(s, "bar").addArgument("x").addArgument(0, "z").removeArgument(0));
+        edit("call: new", S("y = new C(1);"), S("y = new C(1, 2);"),
+                s -> s.find(ObjectCreation.class).get(0).addArgument("2"));
+        edit("call: this(...)", "class A { A() { this(1); } }", "class A { A() { this(); } }",
+                s -> s.find(ConstructorCall.class).get(0).removeArgument(0));
+        edit("call: mixed with CallEdit", S("obj.bar(1);"), S("obj.qux(1, 9);"), s -> {
+            call(s, "bar").rename("qux");
+            s.calls("bar").get(0).addArgument("9");
+        });
+
+        {
+            JavaSource s = JavaSource.parse(S("wrap(a);"));
+            throwsEx("replaceWith: a name cannot be a statement", UnsupportedOperationException.class,
+                    () -> unwrap(call(s, "wrap")));
+        }
+        {
+            JavaSource s = JavaSource.parse(S("y = switch (v) { case 1 -> foo(); default -> bar(); };"));
+            throwsEx("statement remove: arrow case of a switch expression", UnsupportedOperationException.class,
+                    () -> s.find(ExpressionStatement.class).get(1).remove());
+        }
+        {
+            JavaSource s = JavaSource.parse(S("a();"));
+            throwsEx("statement remove: method body", UnsupportedOperationException.class,
+                    () -> s.find(Block.class).get(0).remove());
+            throwsEx("insertBefore: method body", UnsupportedOperationException.class,
+                    () -> s.find(Block.class).get(0).insertBefore("b();"));
+        }
+        {
+            JavaSource s = JavaSource.parse(S("try { a(); } finally { }"));
+            throwsEx("statement remove: try block", UnsupportedOperationException.class,
+                    () -> s.find(Try.class).get(0).block().remove());
+        }
+        {
+            JavaSource s = JavaSource.parse(S("if (x) foo();"));
+            throwsEx("insertBefore: body without braces", UnsupportedOperationException.class,
+                    () -> s.find(ExpressionStatement.class).get(0).insertBefore("a();"));
+            throwsEx("insertAfter: body without braces", UnsupportedOperationException.class,
+                    () -> s.find(ExpressionStatement.class).get(0).insertAfter("a();"));
+        }
+        {
+            JavaSource s = JavaSource.parse(S("switch (v) { case 1 -> foo(); }"));
+            throwsEx("insertBefore: arrow case", UnsupportedOperationException.class,
+                    () -> s.find(ExpressionStatement.class).get(0).insertBefore("a();"));
+        }
+        {
+            JavaSource s = JavaSource.parse(S("int v = calc();"));
+            throwsEx("expression remove: an initializer", UnsupportedOperationException.class,
+                    () -> call(s, "calc").remove());
+        }
+        {
+            JavaSource s = JavaSource.parse(S("y = a + b;"));
+            throwsEx("expression remove: an operand", UnsupportedOperationException.class,
+                    () -> s.find(Name.class, n -> n.name().equals("a")).get(0).remove());
+        }
+        {
+            JavaSource s = JavaSource.parse(S("for (;; i++, j--) { }"));
+            throwsEx("expression remove: a for update", UnsupportedOperationException.class,
+                    () -> s.find(Unary.class).get(0).remove());
+        }
+        {
+            JavaSource s = JavaSource.parse("enum E { A(1) }");
+            throwsEx("expression remove: an enum constant argument", UnsupportedOperationException.class,
+                    () -> s.find(Literal.class).get(0).remove());
+        }
+        {
+            JavaSource s = JavaSource.parse(S("list.forEach(v -> wrap(v));"));
+            throwsEx("expression remove: lambda body", UnsupportedOperationException.class,
+                    () -> call(s, "wrap").remove());
+        }
+        {
+            JavaSource s = JavaSource.parse("class A { A() { <T>this(1); } }");
+            throwsEx("call: no edit for <T>this(...)", UnsupportedOperationException.class,
+                    () -> s.find(ConstructorCall.class).get(0).addArgument("2"));
+        }
+
+        {
+            JavaSource s = group(MethodCall.class, S("list.forEach(v -> wrap(v));"), "list.forEach(v -> wrap(v));");
+            read("call(s, \"wrap\").statement()", "null", () -> call(s, "wrap").statement());
+        }
+        {
+            JavaSource s = group(MethodCall.class, S("obj.bar(1);"), "obj.bar(1);");
+            MethodCall n = first(s, MethodCall.class);
+            read("n.edit() == s.calls().get(0)", "true", () -> n.edit() == s.calls().get(0));
+        }
+        {
+            JavaSource s = group(ObjectCreation.class, E("new C(1)"), "new C(1)");
+            ObjectCreation n = first(s, ObjectCreation.class);
+            read("n.edit() == s.creations().get(0)", "true", () -> n.edit() == s.creations().get(0));
+        }
+        {
+            ConstructorCall n = first(ConstructorCall.class, "class A { A() { <T>this(1); } }",
+                    "class A { A() { <T>this(1); } }");
+            read("n.edit()", "null", () -> n.edit());
+        }
+    }
+
+    /** 名前が name の、最初のメソッド呼び出し。 */
+    private static MethodCall call(JavaSource s, String name) {
+        return s.find(MethodCall.class, c -> c.name().equals(name)).get(0);
+    }
+
+    /** 呼び出しを、その最初の実引数で置き換える。 */
+    private static void unwrap(MethodCall c) {
+        c.replaceWith(c.arguments().get(0));
     }
 
     // ---------------------------------------------------------------- 道具

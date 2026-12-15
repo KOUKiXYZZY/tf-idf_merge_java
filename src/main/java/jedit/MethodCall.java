@@ -64,6 +64,35 @@ public final class MethodCall extends Expression {
         return AstExpressions.isQualifiedSuper(context);
     }
 
+    /** この呼び出しの CallEdit（calls() が返すものと同じ）。 */
+    public CallEdit edit() {
+        return source.callAt(AstExpressions.invocation(context));
+    }
+
+    /** メソッドの名前を変える（CallEdit.rename に回す）。 */
+    public MethodCall rename(String newName) {
+        requireEdit(edit(), "rename").rename(newName);
+        return this;
+    }
+
+    /** 末尾に実引数を追加する（CallEdit.addArgument に回す）。 */
+    public MethodCall addArgument(String code) {
+        requireEdit(edit(), "addArgument").addArgument(code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の前に実引数を追加する（CallEdit.addArgument に回す）。 */
+    public MethodCall addArgument(int index, String code) {
+        requireEdit(edit(), "addArgument").addArgument(index, code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の実引数を削除する（CallEdit.removeArgument に回す）。 */
+    public MethodCall removeArgument(int index) {
+        requireEdit(edit(), "removeArgument").removeArgument(index);
+        return this;
+    }
+
     /** 呼び出しの式 context の実引数（MethodCall と ConstructorCall で共有する）。 */
     static List<Expression> arguments(AstNode node, ParserRuleContext context) {
         JavaParser.ArgumentsContext arguments = AstExpressions.arguments(AstExpressions.invocation(context));
