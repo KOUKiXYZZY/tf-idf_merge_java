@@ -13,6 +13,12 @@ public final class Annotation extends AstNode {
         super(source, context);
     }
 
+    /** このアノテーションを消す（Node.remove と同じ決まり。行にほかに何もなければ行ごと、同じ行に続くものがあれば間の空白も）。 */
+    @Override
+    public void remove() {
+        node().remove();
+    }
+
     /** アノテーションの名前（{@code @a.B(1)} なら {@code a.B}）。 */
     public String name() {
         return ((JavaParser.AnnotationContext) context).qualifiedName().getText();

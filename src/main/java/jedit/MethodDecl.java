@@ -52,4 +52,46 @@ public final class MethodDecl extends Decl {
     public MethodEdit edit() {
         return source.methodAt(declarationNode());
     }
+
+    /** 名前を変える（MethodEdit.rename）。 */
+    public MethodDecl rename(String newName) {
+        edit().rename(newName);
+        return this;
+    }
+
+    /** 末尾に仮引数を足す（MethodEdit.addParameter）。 */
+    public MethodDecl addParameter(String code) {
+        edit().addParameter(code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の前に仮引数を足す（MethodEdit.addParameter）。 */
+    public MethodDecl addParameter(int index, String code) {
+        edit().addParameter(index, code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の仮引数を消す（MethodEdit.removeParameter）。 */
+    public MethodDecl removeParameter(int index) {
+        edit().removeParameter(index);
+        return this;
+    }
+
+    /** 本体の先頭に文を入れる（MethodEdit.insertAtStart）。 */
+    public MethodDecl insertAtStart(String statement) {
+        edit().insertAtStart(statement);
+        return this;
+    }
+
+    /** 本体の末尾に文を入れる（MethodEdit.insertAtEnd）。 */
+    public MethodDecl insertAtEnd(String statement) {
+        edit().insertAtEnd(statement);
+        return this;
+    }
+
+    /** 本体（{ から } まで）を置き換える（MethodEdit.replaceBody）。 */
+    public MethodDecl replaceBody(String block) {
+        edit().replaceBody(block);
+        return this;
+    }
 }

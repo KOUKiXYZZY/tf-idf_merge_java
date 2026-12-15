@@ -51,4 +51,55 @@ public final class ConstructorDecl extends Decl {
     public MethodEdit edit() {
         return source.methodAt(declarationNode());
     }
+
+    /** 末尾に仮引数を足す（MethodEdit.addParameter）。短い形では UnsupportedOperationException。 */
+    public ConstructorDecl addParameter(String code) {
+        requireEdit("addParameter").addParameter(code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の前に仮引数を足す（MethodEdit.addParameter）。短い形では UnsupportedOperationException。 */
+    public ConstructorDecl addParameter(int index, String code) {
+        requireEdit("addParameter").addParameter(index, code);
+        return this;
+    }
+
+    /** 書き換え前の index 番目の仮引数を消す（MethodEdit.removeParameter）。短い形では UnsupportedOperationException。 */
+    public ConstructorDecl removeParameter(int index) {
+        requireEdit("removeParameter").removeParameter(index);
+        return this;
+    }
+
+    /**
+     * 本体の先頭に文を入れる（MethodEdit.insertAtStart）。短い形では UnsupportedOperationException
+     * （本体へは body().insertAtStart で入れられる）。
+     */
+    public ConstructorDecl insertAtStart(String statement) {
+        requireEdit("insertAtStart").insertAtStart(statement);
+        return this;
+    }
+
+    /**
+     * 本体の末尾に文を入れる（MethodEdit.insertAtEnd）。短い形では UnsupportedOperationException
+     * （本体へは body().insertAtEnd で入れられる）。
+     */
+    public ConstructorDecl insertAtEnd(String statement) {
+        requireEdit("insertAtEnd").insertAtEnd(statement);
+        return this;
+    }
+
+    /** 本体（{ から } まで）を置き換える（MethodEdit.replaceBody）。短い形では UnsupportedOperationException。 */
+    public ConstructorDecl replaceBody(String block) {
+        requireEdit("replaceBody").replaceBody(block);
+        return this;
+    }
+
+    /** edit()。短い形（MethodEdit がない）なら UnsupportedOperationException。 */
+    private MethodEdit requireEdit(String operation) {
+        MethodEdit edit = edit();
+        if (edit == null) {
+            throw unsupported(operation, "in the compact form (no MethodEdit)");
+        }
+        return edit;
+    }
 }

@@ -288,8 +288,9 @@ public final class Node {
     /**
      * 差し込むコードの 2 行目以降を、このノードの行のインデントに合わせる。
      * 最後の行がすでにそのインデント以上に字下げされているなら（text() で取った記述を加工して戻すとき）、足さない。
+     * 宣言の前への挿入（Decl.insertBefore）も同じ書式にするため、パッケージ内から呼べる。
      */
-    private String fit(String code, String indent) {
+    String fit(String code, String indent) {
         String[] lines = Compat.strip(code).split("\\R", -1);
         // 最後の行で見分ける: 途中の行は、行頭に置かれたコメントなどで当てにならない
         boolean absolute = !indent.isEmpty() && lines.length > 1

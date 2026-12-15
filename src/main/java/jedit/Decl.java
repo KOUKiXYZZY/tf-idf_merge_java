@@ -4,8 +4,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 import org.antlr.v4.runtime.ParserRuleContext;
+import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.tree.ParseTree;
 
+import jedit.parser.JavaLexer;
 import jedit.parser.JavaParser;
 
 /**
@@ -14,8 +16,90 @@ import jedit.parser.JavaParser;
  * 書かれたものをすべて拾う（インターフェースのメソッドでは、2 つの階層に分かれて書かれる）。
  */
 public abstract class Decl extends AstNode {
+    /** 既存の編集対象（MethodEdit / FieldEdit）がなく、自分で消すと記録したか。apply で流す。 */
+    private boolean removedHere;
+    /** 宣言の前に入れる記述。apply で流す。 */
+    private final List<String> before = new ArrayList<>();
+
     Decl(JavaSource source, ParserRuleContext context) {
         super(source, context);
+    }
+
+    /**
+     * この宣言を、修飾子と直前の Javadoc ごと消す（MethodEdit.remove / FieldEdit.remove と同じ消し方）。
+     * メソッド、コンストラクタ、フィールドは edit() に回す。edit() のないもの（型の宣言、初期化子、record の短いコンストラクタ、
+     * {@code @interface} の中の定数）は自分で記録する。ファイルの先頭の宣言（前に何もない）は、Javadoc と直後の空白ごと消す。
+     * replace と両方呼ばれたら remove が優先する。{@code @interface} の要素（AnnotationMember）は UnsupportedOperationException。
+     */
+    @Override
+    public void remove() {
+        if (this instanceof AnnotationMember) {
+            throw unsupported("remove");
+        }
+        markRemoved();
+        MethodEdit method = this instanceof MethodDecl ? ((MethodDecl) this).edit()
+                : this instanceof ConstructorDecl ? ((ConstructorDecl) this).edit() : null;
+        FieldEdit field = this instanceof FieldDecl ? ((FieldDecl) this).edit() : null;
+        if (method != null) {
+            method.remove();
+        } else if (field != null) {
+            field.remove();
+        } else {
+            removedHere = true;
+        }
+    }
+
+    /**
+     * この宣言の前に、同じインデントの新しい行として入れる。宣言の直前に続くコメント（Javadoc など）があれば、その前に入れる
+     * （境目は MethodEdit.declaration() と同じ決め方。空行で離れたコメントと、detachComments で切り離したコメントは含めない）。
+     * 宣言が行の途中から始まるなら、同じ行に入れる。
+     */
+    @Override
+    public AstNode insertBefore(String code) {
+        before.add(code);
+        return this;
+    }
+
+    /** この宣言の後ろに入れる（Node.insertAfter と同じ決まり。行末のコメントの後ろ、次の行の前）。 */
+    @Override
+    public AstNode insertAfter(String code) {
+        node().insertAfter(code);
+        return this;
+    }
+
+    @Override
+    boolean apply(Rewriter rw) {
+        if (before.isEmpty() && !removedHere) {
+            return false;
+        }
+        int first = Declarations.firstTokenOf(source, context);
+        if (!before.isEmpty()) {
+            // Node.apply の前への挿入と同じ書式。ファイルの最初のトークンは行の先頭として扱う
+            Token token = source.tokens.get(first);
+            String indent = source.layout.lineIndent(token);
+            Token previous = first > 0 ? source.tokens.get(first - 1) : null;
+            boolean startsLine = previous == null || (previous.getType() == JavaLexer.WS
+                    && (previous.getText().indexOf('\n') >= 0 || first == 1));
+            for (String code : before) {
+                rw.insertBefore(first, startsLine ? node().fit(code, indent) + source.layout.newline + indent
+                        : Compat.strip(code) + " ");
+            }
+        }
+        if (removedHere) {
+            if (first == 0) {
+                // ファイルの先頭の宣言: removeRange では Javadoc だけが残るので、先頭から消し、直後の空白も消す。
+                // 空白は別の削除にする（次の宣言も消すとき、その範囲と部分的に重ならないように）
+                int stop = context.getStop().getTokenIndex();
+                rw.delete(0, stop);
+                if (source.tokens.get(stop + 1).getType() == JavaLexer.WS) {
+                    rw.delete(stop + 1, stop + 1);
+                }
+            } else {
+                // Declarations.whole は使わない（ローカルの型や @interface の中の型では、外側のメンバーまで広がる）
+                Declarations.removeRange(source, rw, context);
+            }
+        }
+        return true;
     }
 
     /** 修飾子のキーワード（{@code public}、{@code static}、インターフェースの {@code default} など）を書かれた順に。アノテーションは含まない。 */

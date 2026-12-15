@@ -31,6 +31,7 @@ public final class AstTests {
         jumps();
         rewrites();
         declarations();
+        declarationRewrites();
         unusualFiles();
         allSyntax();
 
@@ -1308,6 +1309,195 @@ public final class AstTests {
             read("n.enclosing(MethodDecl.class).name()", "t", () -> n.enclosing(MethodDecl.class).name());
             read("kind(n.enclosing(Lambda.class))", "Lambda", () -> kind(n.enclosing(Lambda.class)));
         }
+    }
+
+    // ---------------------------------------------------------------- 宣言まわりの書き換え
+
+    private static void declarationRewrites() {
+        // remove
+        edit("decl remove: method with modifiers and doc",
+                "class A {\n    /** doc */\n    @Deprecated\n    public static void target() {\n    }\n\n    void keep() {\n    }\n}\n",
+                "class A {\n\n    void keep() {\n    }\n}\n",
+                s -> s.find(MethodDecl.class).get(0).remove());
+        edit("decl remove: field",
+                "class A {\n    /** doc */\n    private int x;\n    int y;\n}\n",
+                "class A {\n    int y;\n}\n",
+                s -> s.find(FieldDecl.class).get(0).remove());
+        edit("decl remove: nested type with doc",
+                "class A {\n    int x;\n\n    /** doc */\n    @X\n    static class B {\n    }\n\n    int y;\n}\n",
+                "class A {\n    int x;\n\n    int y;\n}\n",
+                s -> s.find(ClassDecl.class).get(1).remove());
+        edit("decl remove: top-level type",
+                "class A { }\n\n/** doc */\npublic class B { }\n",
+                "class A { }\n",
+                s -> s.find(ClassDecl.class).get(1).remove());
+        edit("decl remove: local type",
+                S("a();\n        class L {\n        }\n        b();"),
+                S("a();\n        b();"),
+                s -> s.find(ClassDecl.class).get(1).remove());
+        edit("decl remove: initializer",
+                "class A {\n    static {\n        init();\n    }\n\n    int x;\n}\n",
+                "class A {\n\n    int x;\n}\n",
+                s -> s.find(Initializer.class).get(0).remove());
+        edit("decl remove: compact constructor",
+                "record P(int a) {\n    public P {\n    }\n\n    void f() { }\n}\n",
+                "record P(int a) {\n\n    void f() { }\n}\n",
+                s -> s.find(ConstructorDecl.class).get(0).remove());
+        edit("decl remove: constant in an annotation type",
+                "@interface Ann {\n    int K = 1;\n    String value();\n}\n",
+                "@interface Ann {\n    String value();\n}\n",
+                s -> s.find(FieldDecl.class).get(0).remove());
+        edit("decl remove: CRLF and tabs",
+                "class A {\r\n\tint x;\r\n\r\n\t/** doc */\r\n\tstatic class B {\r\n\t}\r\n\r\n\tint y;\r\n}\r\n",
+                "class A {\r\n\tint x;\r\n\r\n\tint y;\r\n}\r\n",
+                s -> s.find(ClassDecl.class).get(1).remove());
+        edit("decl remove: wins over an edit by MethodEdit",
+                "class A {\n    void f() {\n    }\n\n    int y;\n}\n",
+                "class A {\n\n    int y;\n}\n",
+                s -> {
+                    s.find(MethodDecl.class).get(0).remove();
+                    s.methods("f").get(0).rename("g");
+                });
+        edit("decl remove: first type of the file, with its doc",
+                "/** doc */\nclass A { }\n\nclass B { }\n",
+                "class B { }\n",
+                s -> s.find(ClassDecl.class).get(0).remove());
+        edit("decl remove: first type of the file",
+                "class A { }\n\nclass B { }\n",
+                "class B { }\n",
+                s -> s.find(ClassDecl.class).get(0).remove());
+        edit("decl remove: a header comment apart stays",
+                "// Copyright\n\n/** doc */\nclass A { }\n\nclass B { }\n",
+                "// Copyright\n\nclass B { }\n",
+                s -> s.find(ClassDecl.class).get(0).remove());
+        edit("decl remove: the only type",
+                "/** doc */\nclass A { }\n",
+                "",
+                s -> s.find(ClassDecl.class).get(0).remove());
+        edit("decl remove: wins over replace",
+                "class A { void f() { } int y; }\n",
+                "class A {  int y; }\n",
+                s -> {
+                    MethodDecl m = s.find(MethodDecl.class).get(0);
+                    m.replace("void g() { }");
+                    m.remove();
+                });
+
+        // insertBefore / insertAfter
+        edit("decl insertBefore: above the doc",
+                "class A {\n    /** doc */\n    void f() {\n    }\n}\n",
+                "class A {\n    int added;\n    /** doc */\n    void f() {\n    }\n}\n",
+                s -> s.find(MethodDecl.class).get(0).insertBefore("int added;"));
+        edit("decl insertBefore: several lines",
+                "class A {\n    /** doc */\n    void f() {\n    }\n}\n",
+                "class A {\n    void added() {\n        go();\n    }\n    /** doc */\n    void f() {\n    }\n}\n",
+                s -> s.find(MethodDecl.class).get(0).insertBefore("void added() {\n    go();\n}"));
+        edit("decl insertBefore: below a comment apart",
+                "class A {\n    // section\n\n    void f() {\n    }\n}\n",
+                "class A {\n    // section\n\n    int added;\n    void f() {\n    }\n}\n",
+                s -> s.find(MethodDecl.class).get(0).insertBefore("int added;"));
+        edit("decl insertBefore: below a detached comment",
+                "class A {\n    // --- section\n    void f() {\n    }\n}\n",
+                "class A {\n    // --- section\n    int added;\n    void f() {\n    }\n}\n",
+                s -> {
+                    s.detachComments(c -> c.startsWith("// ---"));
+                    s.find(MethodDecl.class).get(0).insertBefore("int added;");
+                });
+        edit("decl insertBefore: CRLF and tabs",
+                "class A {\r\n\t/** doc */\r\n\tvoid f() {\r\n\t}\r\n}\r\n",
+                "class A {\r\n\tint added;\r\n\t/** doc */\r\n\tvoid f() {\r\n\t}\r\n}\r\n",
+                s -> s.find(MethodDecl.class).get(0).insertBefore("int added;"));
+        edit("decl insertBefore: a type",
+                "class A { }\n\n/** doc */\nclass B { }\n",
+                "class A { }\n\nclass C { }\n/** doc */\nclass B { }\n",
+                s -> s.find(ClassDecl.class).get(1).insertBefore("class C { }"));
+        edit("decl insertBefore: first type of the file",
+                "/** doc */\nclass A { }\n",
+                "class C { }\n/** doc */\nclass A { }\n",
+                s -> s.find(ClassDecl.class).get(0).insertBefore("class C { }"));
+        edit("decl insertAfter: after the line comment",
+                "class A {\n    int x; // keep\n}\n",
+                "class A {\n    int x; // keep\n    int y;\n}\n",
+                s -> s.find(FieldDecl.class).get(0).insertAfter("int y;"));
+
+        // メソッドとコンストラクタの種類ごとの編集
+        edit("method decl: rename, parameter, body",
+                "class A {\n    void calc(int a) {\n    }\n}\n",
+                "class A {\n    void compute(int a, int b) {\n        go();\n    }\n}\n",
+                s -> s.find(MethodDecl.class).get(0).rename("compute").addParameter("int b").insertAtStart("go();"));
+        edit("method decl: mixed with MethodEdit",
+                "class A {\n    void f(int a) {\n    }\n}\n",
+                "class A {\n    void g() {\n    }\n}\n",
+                s -> {
+                    s.find(MethodDecl.class).get(0).rename("g");
+                    s.methods("f").get(0).removeParameter(0);
+                });
+        edit("method decl: insertBefore and insertAtStart",
+                "class A {\n    void f() {\n    }\n}\n",
+                "class A {\n    int x;\n    void f() {\n        go();\n    }\n}\n",
+                s -> s.find(MethodDecl.class).get(0).insertAtStart("go();").insertBefore("int x;"));
+        edit("constructor decl: parameter",
+                "class A {\n    A(int a) {\n    }\n}\n",
+                "class A {\n    A() { init(); }\n}\n",
+                s -> s.find(ConstructorDecl.class).get(0).removeParameter(0).replaceBody("{ init(); }"));
+
+        // import とアノテーション
+        edit("import remove: second",
+                "import a.B;\nimport c.D;\n\nclass A { }\n",
+                "import a.B;\n\nclass A { }\n",
+                s -> s.find(ImportDecl.class).get(1).remove());
+        edit("import remove: first line of the file",
+                "import a.B;\nimport c.D;\n\nclass A { }\n",
+                "import c.D;\n\nclass A { }\n",
+                s -> s.find(ImportDecl.class).get(0).remove());
+        edit("import remove: after the package",
+                "package p;\n\nimport a.B;\nimport c.D;\n\nclass A { }\n",
+                "package p;\n\nimport c.D;\n\nclass A { }\n",
+                s -> s.find(ImportDecl.class).get(0).remove());
+        edit("import insertAfter",
+                "import a.B;\n\nclass A { }\n",
+                "import a.B;\nimport c.D;\n\nclass A { }\n",
+                s -> s.find(ImportDecl.class).get(0).insertAfter("import c.D;"));
+        edit("import insertBefore",
+                "import a.B;\n\nclass A { }\n",
+                "import c.D;\nimport a.B;\n\nclass A { }\n",
+                s -> s.find(ImportDecl.class).get(0).insertBefore("import c.D;"));
+        edit("annotation remove: its own line",
+                "class A {\n    @Deprecated\n    void f() { }\n\n    @X void g() { }\n}\n",
+                "class A {\n    void f() { }\n\n    @X void g() { }\n}\n",
+                s -> s.find(Annotation.class).get(0).remove());
+        edit("annotation remove: same line",
+                "class A {\n    @Deprecated\n    void f() { }\n\n    @X void g() { }\n}\n",
+                "class A {\n    @Deprecated\n    void f() { }\n\n    void g() { }\n}\n",
+                s -> s.find(Annotation.class).get(1).remove());
+
+        // 止める場面
+        {
+            JavaSource s = JavaSource.parse("@interface Ann { String value(); }");
+            throwsEx("decl remove: annotation member", UnsupportedOperationException.class,
+                    () -> s.find(AnnotationMember.class).get(0).remove());
+        }
+        {
+            JavaSource s = JavaSource.parse("enum E { A, B }");
+            throwsEx("decl remove: enum constant", UnsupportedOperationException.class,
+                    () -> s.find(EnumConstant.class).get(0).remove());
+        }
+        {
+            JavaSource s = JavaSource.parse("package p;\nclass A { }\n");
+            throwsEx("decl remove: package", UnsupportedOperationException.class,
+                    () -> s.ast().packageDecl().remove());
+        }
+        {
+            JavaSource s = JavaSource.parse("record P(int a) { public P { } }");
+            throwsEx("constructor decl: compact has no parameters to edit", UnsupportedOperationException.class,
+                    () -> s.find(ConstructorDecl.class).get(0).addParameter("int b"));
+            throwsEx("constructor decl: compact insertAtStart", UnsupportedOperationException.class,
+                    () -> s.find(ConstructorDecl.class).get(0).insertAtStart("x();"));
+        }
+        edit("constructor decl: compact body through its block",
+                "record P(int a) {\n    public P {\n    }\n}\n",
+                "record P(int a) {\n    public P {\n        x();\n    }\n}\n",
+                s -> s.find(ConstructorDecl.class).get(0).body().insertAtStart("x();"));
     }
 
     // ---------------------------------------------------------------- 変わった形のファイル

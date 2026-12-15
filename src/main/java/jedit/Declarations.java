@@ -27,7 +27,14 @@ final class Declarations {
 
     /** 宣言を、直前の Javadoc ごと削除する。 */
     static void remove(JavaSource source, Rewriter rw, ParserRuleContext context) {
-        ParserRuleContext declaration = whole(context);
+        removeRange(source, rw, whole(context));
+    }
+
+    /**
+     * 修飾子を含む宣言の全体 declaration を、直前の Javadoc ごと削除する（remove と同じ消し方）。
+     * whole で広げずに、渡されたノードをそのまま宣言の全体として扱う（ローカルの型など、whole では外側まで広がるもの向け）。
+     */
+    static void removeRange(JavaSource source, Rewriter rw, ParserRuleContext declaration) {
         int start = declaration.getStart().getTokenIndex();
         int from = start;
         // 直前の隠しトークンのうち、最初の「改行を含む空白」から後ろを一緒に消す
@@ -125,7 +132,12 @@ final class Declarations {
 
     /** 宣言の範囲の最初のトークン: 空行を挟まずに直前に続いているコメントがあれば、その先頭。 */
     static int firstToken(JavaSource from, ParserRuleContext context) {
-        int first = whole(context).getStart().getTokenIndex();
+        return firstTokenOf(from, whole(context));
+    }
+
+    /** 修飾子を含む宣言の全体 declaration の範囲の最初のトークン（firstToken と同じ決め方。whole で広げない）。 */
+    static int firstTokenOf(JavaSource from, ParserRuleContext declaration) {
+        int first = declaration.getStart().getTokenIndex();
         while (true) {
             int j = first - 1;
             if (j >= 0 && from.tokens.get(j).getType() == JavaLexer.WS) {
