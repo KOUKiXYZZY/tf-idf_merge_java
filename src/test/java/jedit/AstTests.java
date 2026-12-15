@@ -940,8 +940,22 @@ public final class AstTests {
             unwrap(call(s, "wrap"));
             call(s, "foo").rename("g");
         });
-        edit("replaceWith: lambda body", S("list.forEach(v -> wrap(v));"), S("list.forEach(v -> v);"),
-                s -> unwrap(call(s, "wrap")));
+        {
+            JavaSource s = JavaSource.parse(S("list.forEach(v -> wrap(v));"));
+            throwsEx("replaceWith: lambda body", UnsupportedOperationException.class,
+                    () -> unwrap(call(s, "wrap")));
+        }
+        edit("replaceWith: lambda body with a call", S("list.forEach(v -> wrap(foo(v)));"),
+                S("list.forEach(v -> foo(v));"), s -> unwrap(call(s, "wrap")));
+        {
+            JavaSource s = JavaSource.parse(S("Runnable r = () -> wrap(x);"));
+            throwsEx("replaceWith: a name cannot be a lambda body", UnsupportedOperationException.class,
+                    () -> unwrap(call(s, "wrap")));
+        }
+        edit("replace: lambda body with a name (the workaround)", S("f = v -> wrap(v);"), S("f = v -> v;"), s -> {
+            MethodCall c = call(s, "wrap");
+            c.replace(c.arguments().get(0).text());
+        });
         edit("replaceWith: a statement with its part", S("if (a) { b(); }"), S("{ b(); }"), s -> {
             If i = s.find(If.class).get(0);
             i.replaceWith(i.thenBranch());
@@ -1336,6 +1350,53 @@ public final class AstTests {
                 S("a();\n        class L {\n        }\n        b();"),
                 S("a();\n        b();"),
                 s -> s.find(ClassDecl.class).get(1).remove());
+
+        // ローカルな型の文は、宣言（ClassDecl）と同じに動く（Javadoc の前に入れ、Javadoc ごと消す）
+        String local = S("a();\n        /** d */\n        class L {\n        }\n        b();");
+        String localInserted = S("a();\n        int q = 0;\n        /** d */\n        class L {\n        }\n        b();");
+        String localRemoved = S("a();\n        b();");
+        edit("local type statement insertBefore: above the Javadoc", local, localInserted,
+                s -> s.find(LocalTypeStatement.class).get(0).insertBefore("int q = 0;"));
+        edit("local type decl insertBefore: above the Javadoc", local, localInserted,
+                s -> s.find(LocalTypeStatement.class).get(0).declaration().insertBefore("int q = 0;"));
+        edit("local type statement remove: with the Javadoc", local, localRemoved,
+                s -> s.find(LocalTypeStatement.class).get(0).remove());
+        edit("local type decl remove: with the Javadoc", local, localRemoved,
+                s -> s.find(LocalTypeStatement.class).get(0).declaration().remove());
+        edit("local type statement insertAfter", local,
+                S("a();\n        /** d */\n        class L {\n        }\n        int q = 0;\n        b();"),
+                s -> s.find(LocalTypeStatement.class).get(0).insertAfter("int q = 0;"));
+        edit("local type statement remove, then replace: still removed", local, localRemoved, s -> {
+            LocalTypeStatement l = s.find(LocalTypeStatement.class).get(0);
+            l.remove();
+            l.replace("x();");
+        });
+        edit("local type statement replace, then remove: removed", local, localRemoved, s -> {
+            LocalTypeStatement l = s.find(LocalTypeStatement.class).get(0);
+            l.replace("x();");
+            l.remove();
+        });
+        edit("local type statement and decl remove together", local, localRemoved, s -> {
+            LocalTypeStatement l = s.find(LocalTypeStatement.class).get(0);
+            l.remove();
+            l.declaration().remove();
+        });
+        edit("local type statement insertBefore and remove", local,
+                S("a();\n        int q = 0;\n        b();"), s -> {
+            LocalTypeStatement l = s.find(LocalTypeStatement.class).get(0);
+            l.insertBefore("int q = 0;");
+            l.remove();
+        });
+        edit("local type statement without Javadoc: insertBefore, insertAfter",
+                S("a();\n        class L {\n        }\n        b();"),
+                S("a();\n        int p = 0;\n        class L {\n        }\n        int q = 0;\n        b();"), s -> {
+            LocalTypeStatement l = s.find(LocalTypeStatement.class).get(0);
+            l.insertBefore("int p = 0;");
+            l.insertAfter("int q = 0;");
+        });
+        edit("local type statement without Javadoc: remove",
+                S("a();\n        class L {\n        }\n        b();"), S("a();\n        b();"),
+                s -> s.find(LocalTypeStatement.class).get(0).remove());
         edit("decl remove: initializer",
                 "class A {\n    static {\n        init();\n    }\n\n    int x;\n}\n",
                 "class A {\n\n    int x;\n}\n",
@@ -1519,6 +1580,15 @@ public final class AstTests {
                 "class A {\n    @Deprecated\n    void f() { }\n\n    @X void g() { }\n}\n",
                 "class A {\n    @Deprecated\n    void f() { }\n\n    void g() { }\n}\n",
                 s -> s.find(Annotation.class).get(1).remove());
+        edit("annotation remove: the outer one with annotation values",
+                "class A {\n    @A({@B, @C})\n    void f() { }\n}\n",
+                "class A {\n    void f() { }\n}\n",
+                s -> s.find(Annotation.class).get(0).remove());
+        for (String value : new String[] {"@A({@B, @C})", "@A(x = @B)", "@A(@B)"}) {
+            JavaSource s = JavaSource.parse("class A {\n    " + value + "\n    void f() { }\n}\n");
+            throwsEx("annotation remove: an element value in " + value, UnsupportedOperationException.class,
+                    () -> s.find(Annotation.class, a -> a.name().equals("B")).get(0).remove());
+        }
 
         // 止める場面
         {

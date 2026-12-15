@@ -106,9 +106,11 @@ public abstract class AstNode {
     /**
      * この構文の記述を other の元の記述で置き換える。this を返す。
      * 式を式で置き換えて意味が変わりうるとき（演算子の項など）は、other の記述をかっこで囲む。
-     * 文そのものである式（{@code foo();} の {@code foo()}）と for の初期化・更新の式は、
-     * 文にできる式（呼び出し、new、代入、++ / --）でしか置き換えられない。
-     * それ以外は UnsupportedOperationException。
+     * 文そのものである式（{@code foo();} の {@code foo()}）、for の初期化・更新の式、ラムダ式の本体の式
+     * （{@code v -> foo(v)} の {@code foo(v)}）は、文にできる式（呼び出し、new、代入、++ / --）でしか置き換えられない。
+     * それ以外は UnsupportedOperationException。ラムダ式の本体は、値を返さないラムダ式なら文にできる式でなければならず、
+     * どちらなのかは構文からはわからないため。値を返すラムダ式とわかっているなら replace(other.text()) を使う。
+     * これらの場所では、かっこは付けない。
      */
     public AstNode replaceWith(AstNode other) {
         if (inStatementPosition() && !canBeStatement(other)) {
@@ -120,13 +122,18 @@ public abstract class AstNode {
 
     /**
      * 文の書ける所にある式か: 文そのもの（{@code foo();} の {@code foo()}）か、for の初期化・更新の並びの要素
-     * （{@code for (a(); ; i++)} の {@code a()} と {@code i++}。Java ではここも文にできる式しか書けない）。
+     * （{@code for (a(); ; i++)} の {@code a()} と {@code i++}。Java ではここも文にできる式しか書けない）か、
+     * ラムダ式の本体の式（{@code v -> foo(v)} の {@code foo(v)}。値を返さないラムダ式では文にできる式しか書けず、
+     * 値を返すかどうかは構文からはわからないので、文の書ける所として扱う）。
      */
     private boolean inStatementPosition() {
         if (!(this instanceof Expression)) {
             return false;
         }
         if (((Expression) this).statement() != null) {
+            return true;
+        }
+        if (context.getParent() instanceof JavaParser.LambdaBodyContext) {
             return true;
         }
         ParserRuleContext list = context.getParent();

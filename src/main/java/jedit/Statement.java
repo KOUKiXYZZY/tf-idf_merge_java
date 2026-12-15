@@ -99,6 +99,11 @@ public abstract class Statement extends AstNode {
         return parent instanceof JavaParser.BlockStatementContext ? parent : null;
     }
 
+    /** 文が並ぶ所（ブロックの直下、{@code case A:} の下）にあるか。 */
+    final boolean inList() {
+        return place() == Place.LIST;
+    }
+
     private Place place() {
         if (context instanceof JavaParser.BlockContext) {
             return Place.NOT_WRITTEN;

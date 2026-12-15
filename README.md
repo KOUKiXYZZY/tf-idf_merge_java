@@ -133,7 +133,7 @@ String result = src.text();
 - `remove()` — 文は `Node.remove()` と同じ消し方。メソッド・コンストラクタ・フィールド・型の宣言と初期化子は、修飾子と直前の Javadoc ごと。
   import とアノテーションは、その記述を（行にほかに何もなければ行ごと）。式は、文そのものなら文を消し、呼び出しや `new` の引数ならカンマごと消す。
 - `insertBefore(code)` / `insertAfter(code)` — 文、メンバーや型の宣言、import の前後に、同じインデントの新しい行として入れる。
-  宣言の前に入れるときは、直前の Javadoc などの前に入れる。
+  宣言の前に入れるときは、直前の Javadoc などの前に入れる。ほかの種類（式、パラメーター、アノテーションなど）は `UnsupportedOperationException`。
 - `Block.insertAtStart(code)` / `insertAtEnd(code)` — ブロックの先頭・末尾に文を入れる。メソッドの本体でなくてもよい。
 - 種類ごとの編集: `MethodCall` の `rename`、`addArgument`、`removeArgument`（`ObjectCreation`、`ConstructorCall` は `rename` 以外）、
   `MethodDecl` の `rename`、`addParameter`、`removeParameter`、`insertAtStart`、`insertAtEnd`、`replaceBody`（`ConstructorDecl` は `rename` 以外）。
@@ -143,7 +143,10 @@ String result = src.text();
   - `case A ->` の右側の文の `remove()`（`switch` 文なら `{}` にするが、`switch` 式なら止める）。
   - 文として書かれていない `Block`（メソッドや初期化子、`try` / `catch` / `finally`、ラムダ式の本体など）の `remove()` と前後への挿入。
   - 文そのものである式を、文にできない式に `replaceWith` する（`wrap(a);` を `a` に）。
+    `for` の初期化・更新の式と、ラムダ式の本体の式（`v -> wrap(v)` の `wrap(v)`）も同じで、`replaceWith` できるのは
+    文にできる式（呼び出し、`new`、代入、`++` / `--`）だけ。値を返すラムダ式だとわかっているなら、`c.replace(arg.text())` と書く。
   - 消せない種類の `remove()`（`int v = calc();` の `calc()` など）。
+  - ほかのアノテーションの要素の値になっているアノテーションの `remove()`（`@A(@B)`、`@A({@B, @C})`、`@A(x = @B)` の `@B`）。
 - 入れ子になった同じ呼び出しを 1 回の繰り返しで置き換えると、外側の置き換えが優先され、外側だけが置き換わる
   （`wrap(wrap(a))` は `wrap(a)`）。すべて取り除くには、結果を `JavaSource.parse(src.text())` で読み直して、残っている間繰り返す。
 
@@ -153,6 +156,7 @@ String result = src.text();
   `findAll(JavaParser.MethodCallContext.class)` で取ったノードなら、その `MethodCall`。
 - `call.ast()`（`MethodCall`、`ConstructorCall`、`ObjectCreation` のどれか）、`method.ast()`（`MethodDecl` か `ConstructorDecl`）、`field.ast()`（`FieldDecl`）。
 - 逆向きは `edit()`（`CallEdit`、`MethodEdit`、`FieldEdit`）。既存の編集対象がない珍しい形（`<T>this(...)`、record の短い形のコンストラクタ）では null。
+  そのときは種類ごとの編集（`addArgument`、`addParameter` など）は `UnsupportedOperationException`。
   文法の木へは `node()`。
 - 型の解決には、そのまま渡せる: `r.target(call)`、`r.typeOf(expression)`、`r.receiverType(call)`、`r.reason(call)`、`r.signature(method)`。
 

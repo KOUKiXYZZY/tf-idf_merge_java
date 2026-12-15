@@ -13,9 +13,16 @@ public final class Annotation extends AstNode {
         super(source, context);
     }
 
-    /** このアノテーションを消す（Node.remove と同じ決まり。行にほかに何もなければ行ごと、同じ行に続くものがあれば間の空白も）。 */
+    /**
+     * このアノテーションを消す（Node.remove と同じ決まり。行にほかに何もなければ行ごと、同じ行に続くものがあれば間の空白も）。
+     * ほかのアノテーションの要素の値（{@code @A(@B)}、{@code @A({@B, @C})}、{@code @A(x = @B)} の {@code @B}）は
+     * UnsupportedOperationException（値がなくなる、または区切りの , が残る）。
+     */
     @Override
     public void remove() {
+        if (context.getParent() instanceof JavaParser.AnnotationValueContext) {
+            throw unsupported("remove", "as an element value of another annotation");
+        }
         node().remove();
     }
 
