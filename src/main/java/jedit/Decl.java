@@ -53,6 +53,7 @@ public abstract class Decl extends AstNode {
      * この宣言の前に、同じインデントの新しい行として入れる。宣言の直前に続くコメント（Javadoc など）があれば、その前に入れる
      * （境目は MethodEdit.declaration() と同じ決め方。空行で離れたコメントと、detachComments で切り離したコメントは含めない）。
      * 宣言が行の途中から始まるなら、同じ行に入れる。
+     * remove() と両方呼ばれたら（順は問わない）、入れた記述が消した宣言の場所（その前の空行とインデント）に残る。
      */
     @Override
     public AstNode insertBefore(String code) {
@@ -73,7 +74,20 @@ public abstract class Decl extends AstNode {
             return false;
         }
         int first = Declarations.firstTokenOf(source, context);
-        if (!before.isEmpty()) {
+        int from = first == 0 || !(removedHere || removedByEdit()) ? first : Declarations.removalStart(source, context);
+        if (!before.isEmpty() && from < first) {
+            // 消す宣言の前に入れる: 消す範囲（直前の改行を含む空白から）の先頭に入れると残る。
+            // 消える空白（空行とインデント）を前に付けて、宣言のあった所に置く
+            String indent = source.layout.lineIndent(source.tokens.get(first));
+            StringBuilder sb = new StringBuilder(source.tokens.get(from).getText());
+            for (int i = 0; i < before.size(); i++) {
+                if (i > 0) {
+                    sb.append(source.layout.newline).append(indent);
+                }
+                sb.append(node().fit(before.get(i), indent));
+            }
+            rw.insertBefore(from, sb.toString());
+        } else if (!before.isEmpty()) {
             // Node.apply の前への挿入と同じ書式。ファイルの最初のトークンは行の先頭として扱う
             Token token = source.tokens.get(first);
             String indent = source.layout.lineIndent(token);
@@ -100,6 +114,19 @@ public abstract class Decl extends AstNode {
             }
         }
         return true;
+    }
+
+    /** edit()（MethodEdit / FieldEdit）で消すと記録されているか。Decl.remove() からでも、edit() を直接使っても。 */
+    private boolean removedByEdit() {
+        if (this instanceof MethodDecl || this instanceof ConstructorDecl) {
+            MethodEdit method = this instanceof MethodDecl ? ((MethodDecl) this).edit() : ((ConstructorDecl) this).edit();
+            return method != null && method.isRemoved();
+        }
+        if (this instanceof FieldDecl) {
+            FieldEdit field = ((FieldDecl) this).edit();
+            return field != null && field.isRemoved();
+        }
+        return false;
     }
 
     /** 修飾子のキーワード（{@code public}、{@code static}、インターフェースの {@code default} など）を書かれた順に。アノテーションは含まない。 */

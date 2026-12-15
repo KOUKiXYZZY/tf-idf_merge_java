@@ -1415,6 +1415,54 @@ public final class AstTests {
                 "/** doc */\nclass A { }\n",
                 "class C { }\n/** doc */\nclass A { }\n",
                 s -> s.find(ClassDecl.class).get(0).insertBefore("class C { }"));
+        edit("decl insertBefore then remove: type",
+                "class A {\n    int x;\n\n    static class B { }\n}\n",
+                "class A {\n    int x;\n\n    int z;\n}\n",
+                s -> {
+                    ClassDecl c = s.find(ClassDecl.class).get(1);
+                    c.insertBefore("int z;");
+                    c.remove();
+                });
+        edit("decl insertBefore then remove: method with doc",
+                "class A {\n    int x;\n\n    /** doc */\n    void f() {\n    }\n}\n",
+                "class A {\n    int x;\n\n    int z;\n}\n",
+                s -> {
+                    MethodDecl m = s.find(MethodDecl.class).get(0);
+                    m.insertBefore("int z;");
+                    m.remove();
+                });
+        edit("decl insertBefore then remove: field",
+                "class A {\n    int x;\n\n    int y;\n}\n",
+                "class A {\n    int x;\n\n    int z;\n}\n",
+                s -> {
+                    FieldDecl f = s.find(FieldDecl.class).get(1);
+                    f.insertBefore("int z;");
+                    f.remove();
+                });
+        edit("decl remove then insertBefore: type",
+                "class A {\n    int x;\n\n    static class B { }\n}\n",
+                "class A {\n    int x;\n\n    int z;\n}\n",
+                s -> {
+                    ClassDecl c = s.find(ClassDecl.class).get(1);
+                    c.remove();
+                    c.insertBefore("int z;");
+                });
+        edit("decl remove then insertBefore: method with doc",
+                "class A {\n    int x;\n\n    /** doc */\n    void f() {\n    }\n}\n",
+                "class A {\n    int x;\n\n    int z;\n}\n",
+                s -> {
+                    MethodDecl m = s.find(MethodDecl.class).get(0);
+                    m.remove();
+                    m.insertBefore("int z;");
+                });
+        edit("decl insertBefore then remove: first type of the file",
+                "class A { }\n\nclass B { }\n",
+                "class Z { }\nclass B { }\n",
+                s -> {
+                    ClassDecl c = s.find(ClassDecl.class).get(0);
+                    c.insertBefore("class Z { }");
+                    c.remove();
+                });
         edit("decl insertAfter: after the line comment",
                 "class A {\n    int x; // keep\n}\n",
                 "class A {\n    int x; // keep\n    int y;\n}\n",

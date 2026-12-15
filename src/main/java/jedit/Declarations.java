@@ -35,6 +35,11 @@ final class Declarations {
      * whole で広げずに、渡されたノードをそのまま宣言の全体として扱う（ローカルの型など、whole では外側まで広がるもの向け）。
      */
     static void removeRange(JavaSource source, Rewriter rw, ParserRuleContext declaration) {
+        rw.delete(removalStart(source, declaration), declaration.getStop().getTokenIndex());
+    }
+
+    /** removeRange で消す範囲の最初のトークン。直前に「改行を含む空白」があればそれ、なければ宣言の最初のトークン。 */
+    static int removalStart(JavaSource source, ParserRuleContext declaration) {
         int start = declaration.getStart().getTokenIndex();
         int from = start;
         // 直前の隠しトークンのうち、最初の「改行を含む空白」から後ろを一緒に消す
@@ -49,7 +54,7 @@ final class Declarations {
                 break;
             }
         }
-        rw.delete(from, declaration.getStop().getTokenIndex());
+        return from;
     }
 
     static boolean isType(ParserRuleContext p) {
