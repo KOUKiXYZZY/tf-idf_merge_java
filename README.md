@@ -86,6 +86,95 @@ cls.enclosingClass();                               // もう 1 つ外側のク�
 - `returnType()` は宣言に書かれたままの文字列で、完全修飾名にはしない。
   完全修飾名が要るときは、型の解決の `ResolvedMethod.returnType()` / `Resolution.typeOf(call)` を使う。
 
+## 構文をクラスで扱う
+
+見つけたものを `MethodCall` や `If` のようなクラスで読み、そのクラスから書き換える。
+文法の型（`JavaParser.XxxContext`）を知らなくても、構文の名前で探して部品を取り出せる。
+
+```java
+for (MethodCall c : src.find(MethodCall.class, x -> x.name().equals("wrap"))) {
+    Expression r = c.receiver();                  // a.a.wrap(x) なら a.a。なければ null
+    if (c.statement() != null) {
+        c.statement().remove();                   // wrap(x); のような文は行ごと消す
+    } else {
+        c.replaceWith(c.arguments().get(0));      // 式の途中なら第一引数に置き換える。かっこは必要なら付く
+    }
+}
+for (If s : src.find(If.class)) {
+    s.condition();                                // Expression
+    s.thenBranch();                               // Statement
+    s.elseBranch();                               // なければ null
+}
+String result = src.text();
+```
+
+- **探す**: `src.ast()`（ファイル全体の `CompilationUnit`）、`src.find(クラス)` / `find(クラス, 条件)`（`src.ast().find(...)` と同じ）。
+  `Expression.class` や `Statement.class` のような親のクラスも渡せる。
+  どのクラスからも `find`（自分自身は含まない）、`parent()`、`children()`、`enclosing(クラス)`（いちばん近い祖先）、
+  `text()`（元の記述）、`line()`（行番号）、`node()`（指すノードの `Node`）が使える。
+- `find` は出てくる順に返す。同じ位置から始まるものは外側が先（`a.b().c()` なら `c` の呼び出しが先、`b` の呼び出しが後）。
+- 同じ構文には、常に同じオブジェクトを返す。読み取りは、部品があればそのクラス、なければ null。並びは `List`（なければ空）。
+
+| 分類 | クラス |
+|---|---|
+| 式（`Expression`） | `MethodCall`、`ConstructorCall`、`ObjectCreation`、`ArrayCreation`、`ArrayInitializer`、`Name`、`FieldAccess`、`This`、`Super`、`Literal`、`ClassLiteral`、`Parenthesized`、`ArrayAccess`、`Unary`、`Binary`、`Assignment`、`InstanceOf`、`Conditional`、`Cast`、`Lambda`、`MethodReference`、`SwitchExpression`。部品は `MatchPattern` |
+| 文（`Statement`） | `Block`、`LocalVariable`、`LocalTypeStatement`、`ExpressionStatement`、`If`、`For`、`ForEach`、`While`、`DoWhile`、`Try`、`Switch`、`Synchronized`、`Return`、`Throw`、`Yield`、`Break`、`Continue`、`Assert`、`Labeled`、`Empty`。部品は `CatchClause`、`Resource`、`SwitchCase` |
+| 宣言（`Decl`） | 型の宣言（`TypeDecl`）の `ClassDecl`、`InterfaceDecl`、`EnumDecl`、`RecordDecl`、`AnnotationDecl`。メンバーの `MethodDecl`、`ConstructorDecl`、`FieldDecl`、`Initializer`、`EnumConstant`、`AnnotationMember` |
+| そのほか | `CompilationUnit`、`PackageDecl`、`ImportDecl`、`Type`、`TypeParameter`、`Annotation`、`Parameter`、`Variable` |
+
+クラスごとの読み取りのメソッドと、文法のどのノードを指すかは、設計メモ
+[docs/superpowers/specs/2026-12-15-ast-classes-design.md](docs/superpowers/specs/2026-12-15-ast-classes-design.md) の「クラスの一覧」にある。
+
+**書き換える**（記録だけして、`src.text()` でまとめて適用する。今までと同じ）:
+
+- `replace(code)` — 記述を code に置き換える（`Node.replace` と同じ決まり）。
+- `replaceWith(ほかの AstNode)` — その元の記述で置き換える。式を式で置き換えて意味が変わるなら、かっこで囲む
+  （`wrap(a + b) * 2` の `wrap(a + b)` を `a + b` にすると `(a + b) * 2`）。引数、添字、かっこの中、条件、初期値の位置では囲まない。
+- `remove()` — 文は `Node.remove()` と同じ消し方。メソッド・コンストラクタ・フィールド・型の宣言と初期化子は、修飾子と直前の Javadoc ごと。
+  import とアノテーションは、その記述を（行にほかに何もなければ行ごと）。式は、文そのものなら文を消し、呼び出しや `new` の引数ならカンマごと消す。
+- `insertBefore(code)` / `insertAfter(code)` — 文、メンバーや型の宣言、import の前後に、同じインデントの新しい行として入れる。
+  宣言の前に入れるときは、直前の Javadoc などの前に入れる。
+- `Block.insertAtStart(code)` / `insertAtEnd(code)` — ブロックの先頭・末尾に文を入れる。メソッドの本体でなくてもよい。
+- 種類ごとの編集: `MethodCall` の `rename`、`addArgument`、`removeArgument`（`ObjectCreation`、`ConstructorCall` は `rename` 以外）、
+  `MethodDecl` の `rename`、`addParameter`、`removeParameter`、`insertAtStart`、`insertAtEnd`、`replaceBody`（`ConstructorDecl` は `rename` 以外）。
+  既存の `CallEdit` / `MethodEdit` に回すので、既存の API からの編集と混ぜて使える。
+- できない操作は `UnsupportedOperationException` を投げる。構文エラーにならずに壊れたコードになる場面を、前もって止めている。
+  - 波かっこなしの本体（`if (x) foo();` の `foo();`）と、`case A ->` の右側の文の前後への挿入。
+  - `case A ->` の右側の文の `remove()`（`switch` 文なら `{}` にするが、`switch` 式なら止める）。
+  - 文として書かれていない `Block`（メソッドや初期化子、`try` / `catch` / `finally`、ラムダ式の本体など）の `remove()` と前後への挿入。
+  - 文そのものである式を、文にできない式に `replaceWith` する（`wrap(a);` を `a` に）。
+  - 消せない種類の `remove()`（`int v = calc();` の `calc()` など）。
+- 入れ子になった同じ呼び出しを 1 回の繰り返しで置き換えると、外側の置き換えが優先され、外側だけが置き換わる
+  （`wrap(wrap(a))` は `wrap(a)`）。すべて取り除くには、結果を `JavaSource.parse(src.text())` で読み直して、残っている間繰り返す。
+
+**既存の API と行き来する**:
+
+- `node.ast()` — `Node` から、そのノード自身か、それを含むいちばん内側の構文のクラスへ。
+  `findAll(JavaParser.MethodCallContext.class)` で取ったノードなら、その `MethodCall`。
+- `call.ast()`（`MethodCall`、`ConstructorCall`、`ObjectCreation` のどれか）、`method.ast()`（`MethodDecl` か `ConstructorDecl`）、`field.ast()`（`FieldDecl`）。
+- 逆向きは `edit()`（`CallEdit`、`MethodEdit`、`FieldEdit`）。既存の編集対象がない珍しい形（`<T>this(...)`、record の短い形のコンストラクタ）では null。
+  文法の木へは `node()`。
+- 型の解決には、そのまま渡せる: `r.target(call)`、`r.typeOf(expression)`、`r.receiverType(call)`、`r.reason(call)`、`r.signature(method)`。
+
+```java
+Resolution r = new TypeResolver(db).resolve(src);
+for (MethodCall c : src.find(MethodCall.class, x -> x.name().equals("calc"))) {
+    ResolvedMethod m = r.target(c);               // 解決できなければ null
+    if (m != null && m.owner().equals("com.example.Foo")) {
+        c.rename("compute");
+    }
+}
+```
+
+**構文の木で表せない所**（文法の木にまとまったノードがない部品は、ノードではなく文字列や真偽値で返す）:
+
+- `A.super.foo()` — `A.super` のノードがない。`receiver()` は `A` で、`isQualifiedSuper()` が true。`A.super.x` も同じ。
+- `outer.new D()` — 型の記述のノードがない。`type()` は null で、`typeName()` が `D`。
+- `x instanceof String s` — `String s` が 1 つの型として読まれる。`type()` は null で、`pattern()` が `MatchPattern` を返す（その `type()` も null）。
+- 古い形の `case String s:` — パターンのノードがない。`labels()` に `Type` が入り、変数名は `variableName()`。
+- `case null, default` — `null` のノードがない。`labels()` には入らず、`hasNull()` と `isDefault()` が true。
+- `Foo this` の形の仮引数（レシーバの宣言） — `parameters()` に含めない。
+
 ## ノードで探して書き換える
 
 「このメソッドのこの処理」のように、構文木の中を自由に探して、その場で書き換える。
@@ -279,7 +368,7 @@ JDK 8 以上でビルドできる（ソースは Java 8 の文法と API だけ�
 ./gradlew build
 ```
 
-コンパイルして、テスト（`editTests`、`resolveTests`、`mergeTests`）を実行し、`build/libs/jedit-1.0.jar` を作る。
+コンパイルして、テスト（`editTests`、`astTests`、`resolveTests`、`mergeTests`）を実行し、`build/libs/jedit-1.0.jar` を作る。
 依存する jar は `lib` フォルダーのものを使うので、ビルドにネットワークは要らない
 （Gradle 本体 8.14.3 だけは、初回に `gradlew` がダウンロードする）。
 
@@ -287,7 +376,7 @@ JDK 8 以上でビルドできる（ソースは Java 8 の文法と API だけ�
 |---|---|
 | `./gradlew build` | コンパイル、テスト、jar |
 | `./gradlew jar` | jar だけ作る |
-| `./gradlew editTests` | 編集 API のテストだけ（`resolveTests`、`mergeTests` も同様） |
+| `./gradlew editTests` | 編集 API のテストだけ（`astTests`、`resolveTests`、`mergeTests` も同様） |
 | `./gradlew generateParser` | 文法（`grammar/*.g4`）からパーサを作り直す |
 
 ### コマンドラインのツール
@@ -338,6 +427,7 @@ java -cp "build/libs/jedit-1.0.jar;lib/*" jedit.demo.TryFiles C:\path\to\project
 - `src/main/java/jedit/symbols/` — シンボル表（SQLite）。JDK と jar は javac の宣言読み取り API、ソースは ANTLR で読む
 - `src/main/java/jedit/resolve/` — 式の型と呼び出し先の解決
 - `src/test/java/jedit/EditTests.java`、`src/test/java/jedit/resolve/ResolveTests.java` — テスト。`JavacCheck.java` は javac の結果との比較
+- `src/test/java/jedit/AstTests.java`、`src/test/resources/ast/AllSyntax.java` — 構文のクラスのテストと、すべての構文を含むソース（コンパイルはしない）
 - `src/main/java/jmerge/`、`src/test/java/jmerge/MergeTests.java` — メソッド単位の比較とマージ（[docs/jmerge.md](docs/jmerge.md)）
 - `lib/` — ANTLR、sqlite-jdbc、slf4j、java-diff-utils、Lombok（コンパイル用）
 - `samples/`、`src/main/java/jedit/demo/` — サンプル

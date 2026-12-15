@@ -72,6 +72,14 @@ public final class Node {
     }
 
     /**
+     * このノードを指す構文のクラス（MethodCall、If など）。このノードを指すものがなければ、これを含むいちばん内側のもの。
+     * ファイル全体のノードなら CompilationUnit。
+     */
+    public AstNode ast() {
+        return source.astTree().enclosing(context);
+    }
+
+    /**
      * このノードがメソッド呼び出し、または new による生成なら、その CallEdit（calls() / creations() が返すものと同じ）。
      * 名前は call().name() で取れる。それ以外のノードなら null。
      * 呼び出しそのもののノード（findAll(JavaParser.MethodCallContext.class) や CallEdit.node() で取れるもの）だけが対象で、

@@ -8,7 +8,13 @@ import java.util.Map;
 import org.antlr.v4.runtime.ParserRuleContext;
 
 import jedit.CallEdit;
+import jedit.ConstructorCall;
+import jedit.ConstructorDecl;
+import jedit.Expression;
+import jedit.MethodCall;
+import jedit.MethodDecl;
 import jedit.MethodEdit;
+import jedit.ObjectCreation;
 
 /**
  * ソース 1 ファイルを解いた結果。型は java.util.List<java.lang.String> のような文字列で返す。
@@ -73,6 +79,58 @@ public final class Resolution {
     /** 式のノード（expression）の型。 */
     public String typeOf(ParserRuleContext expression) {
         return print(types.get(expression));
+    }
+
+    // 構文のクラスから引く。どれも既存のメソッドに回す。edit() が null なら、target と receiverType は null、reason は "not visited"。
+
+    /** 呼び出し先の宣言（target(CallEdit) と同じ）。 */
+    public ResolvedMethod target(MethodCall call) {
+        return call.edit() == null ? null : target(call.edit());
+    }
+
+    /** new で呼ばれるコンストラクタ（target(CallEdit) と同じ）。 */
+    public ResolvedMethod target(ObjectCreation creation) {
+        return creation.edit() == null ? null : target(creation.edit());
+    }
+
+    /** this(...) / super(...) で呼ばれるコンストラクタ（target(CallEdit) と同じ）。 */
+    public ResolvedMethod target(ConstructorCall call) {
+        return call.edit() == null ? null : target(call.edit());
+    }
+
+    /** 呼び出しの受け手の型（receiverType(CallEdit) と同じ）。 */
+    public String receiverType(MethodCall call) {
+        return call.edit() == null ? null : receiverType(call.edit());
+    }
+
+    /** 解決できなかった理由（reason(CallEdit) と同じ）。 */
+    public String reason(MethodCall call) {
+        return call.edit() == null ? "not visited" : reason(call.edit());
+    }
+
+    /** 解決できなかった理由（reason(CallEdit) と同じ）。 */
+    public String reason(ObjectCreation creation) {
+        return creation.edit() == null ? "not visited" : reason(creation.edit());
+    }
+
+    /** 解決できなかった理由（reason(CallEdit) と同じ）。 */
+    public String reason(ConstructorCall call) {
+        return call.edit() == null ? "not visited" : reason(call.edit());
+    }
+
+    /** 式の型（typeOf(expression.node().context()) と同じ）。 */
+    public String typeOf(Expression expression) {
+        return typeOf(expression.node().context());
+    }
+
+    /** メソッド宣言のシグネチャ（signature(MethodEdit) と同じ）。 */
+    public ResolvedMethod signature(MethodDecl method) {
+        return method.edit() == null ? null : signature(method.edit());
+    }
+
+    /** コンストラクタ宣言のシグネチャ（signature(MethodEdit) と同じ）。record の短い形のコンストラクタでは null。 */
+    public ResolvedMethod signature(ConstructorDecl constructor) {
+        return constructor.edit() == null ? null : signature(constructor.edit());
     }
 
     /** 解決した呼び出しの個数。 */

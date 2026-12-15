@@ -34,6 +34,7 @@ public final class AstTests {
         declarationRewrites();
         unusualFiles();
         allSyntax();
+        bridges();
 
         System.out.println(passed + " passed, " + failed + " failed");
         System.out.println(failed == 0 ? "ALL PASSED" : "FAILED");
@@ -1686,6 +1687,88 @@ public final class AstTests {
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }
+    }
+
+    // ---------------------------------------------------------------- 既存の API との行き来
+
+    private static void bridges() {
+        {
+            JavaSource s = JavaSource.parse(S("y = obj.bar(new C(2));"));
+            MethodCall call = s.find(MethodCall.class).get(0);
+            eq("Node.ast: the call node", "true",
+                    str(s.findAll(JavaParser.MethodCallContext.class).get(0).ast() == call));
+            eq("CallEdit.ast: a method call", "true", str(s.calls().get(0).ast() == call));
+            eq("CallEdit.ast: a creation", "ObjectCreation", kind(s.creations().get(0).ast()));
+            eq("Node.ast: the innermost one containing it", "true",
+                    str(s.findAll(JavaParser.ArgumentsContext.class).get(0).ast() == call));
+            eq("Node.ast: the root", "true", str(s.node(s.tree()).ast() == s.ast()));
+        }
+        {
+            JavaSource s = JavaSource.parse("class A { int x; A() { this(1); } void f() { } }");
+            eq("MethodEdit.ast: a method", "true", str(s.methods().get(0).ast() == s.find(MethodDecl.class).get(0)));
+            eq("MethodEdit.ast: a constructor", "ConstructorDecl", kind(s.constructors().get(0).ast()));
+            eq("FieldEdit.ast", "true", str(s.fields().get(0).ast() == s.find(FieldDecl.class).get(0)));
+            eq("CallEdit.ast: this(...)", "ConstructorCall", kind(s.calls().get(0).ast()));
+        }
+        {
+            JavaSource all = JavaSource.parse(java.nio.file.Paths.get("src/test/resources/ast/AllSyntax.java"));
+            List<String> wrong = new ArrayList<>();
+            List<AstNode> nodes = new ArrayList<>();
+            nodes.add(all.ast());
+            nodes.addAll(all.find(AstNode.class));
+            for (AstNode n : nodes) {
+                if (n.node().ast() != n) {
+                    wrong.add(kind(n) + " at line " + n.line());
+                }
+            }
+            eq("Node.ast: every node of AllSyntax.java comes back", "", str(wrong));
+
+            // 既存の API の編集対象から構文のクラスへ行き、edit() で同じものに戻る
+            List<String> notBack = new ArrayList<>();
+            List<CallEdit> calls = new ArrayList<>(all.calls());
+            calls.addAll(all.creations());
+            for (CallEdit c : calls) {
+                Expression e = c.ast();
+                CallEdit back = e instanceof MethodCall ? ((MethodCall) e).edit()
+                        : e instanceof ConstructorCall ? ((ConstructorCall) e).edit()
+                        : e instanceof ObjectCreation ? ((ObjectCreation) e).edit() : null;
+                if (back != c) {
+                    notBack.add(kind(e) + " at line " + c.line());
+                }
+            }
+            List<MethodEdit> methods = new ArrayList<>(all.methods());
+            methods.addAll(all.constructors());
+            for (MethodEdit m : methods) {
+                Decl d = m.ast();
+                MethodEdit back = d instanceof MethodDecl ? ((MethodDecl) d).edit()
+                        : d instanceof ConstructorDecl ? ((ConstructorDecl) d).edit() : null;
+                if (back != m) {
+                    notBack.add(kind(d) + " at line " + m.line());
+                }
+            }
+            for (FieldEdit f : all.fields()) {
+                if (f.ast().edit() != f) {
+                    notBack.add("FieldDecl at line " + f.line());
+                }
+            }
+            eq("ast: every edit of AllSyntax.java comes back through edit()", "", str(notBack));
+            eq("ast: AllSyntax.java has calls, creations, methods, constructors and fields", "true",
+                    str(!all.calls().isEmpty() && !all.creations().isEmpty() && !all.methods().isEmpty()
+                            && !all.constructors().isEmpty() && !all.fields().isEmpty()));
+        }
+
+        edit("scenario: drop the calls that are statements, unwrap the others",
+                S("wrap(a);\n        y = obj.wrap(b + c) * 2;\n        z = a.a.wrap(d);"),
+                S("y = (b + c) * 2;\n        z = d;"),
+                s -> {
+                    for (MethodCall c : s.find(MethodCall.class, x -> x.name().equals("wrap"))) {
+                        if (c.statement() != null) {
+                            c.statement().remove();
+                        } else {
+                            c.replaceWith(c.arguments().get(0));
+                        }
+                    }
+                });
     }
 
     /** 構文木のノードのクラスを集める。 */

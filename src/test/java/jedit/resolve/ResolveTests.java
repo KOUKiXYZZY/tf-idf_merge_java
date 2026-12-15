@@ -7,8 +7,13 @@ import java.util.List;
 import java.util.Objects;
 
 import jedit.CallEdit;
+import jedit.Expression;
 import jedit.JavaSource;
+import jedit.MethodCall;
+import jedit.MethodDecl;
 import jedit.MethodEdit;
+import jedit.Name;
+import jedit.ObjectCreation;
 import jedit.symbols.SymbolDb;
 
 /** 型の解決のテスト。一時フォルダにソースとシンボル表を作って解く。依存ライブラリなしの main。 */
@@ -127,6 +132,7 @@ public final class ResolveTests {
             TypeResolver resolver = new TypeResolver(db);
             use(resolver, JavaSource.parse(USE));
             child(resolver, JavaSource.parse(CHILD));
+            astClasses(resolver, JavaSource.parse(USE));
         }
 
         System.out.println(passed + " passed, " + failed + " failed");
@@ -219,6 +225,30 @@ public final class ResolveTests {
         MethodEdit m = src.methods("m").get(0);
         eq("signature", "p.Use.m(java.util.Map<java.lang.String, java.util.List<java.lang.Integer>>, Unknown) : void",
                 String.valueOf(r.signature(m)));
+    }
+
+    private static void astClasses(TypeResolver resolver, JavaSource src) {
+        Resolution r = resolver.resolve(src);
+        // 既存の API と同じ答えになる
+        for (CallEdit c : src.calls()) {
+            if (c.ast() instanceof MethodCall) {
+                MethodCall m = (MethodCall) c.ast();
+                eq("ast target of " + c.text(), String.valueOf(r.target(c)), String.valueOf(r.target(m)));
+                eq("ast type of " + c.text(), String.valueOf(r.typeOf(c)), String.valueOf(r.typeOf((Expression) m)));
+                eq("ast receiver of " + c.text(), String.valueOf(r.receiverType(c)), String.valueOf(r.receiverType(m)));
+                eq("ast reason of " + c.text(), String.valueOf(r.reason(c)), String.valueOf(r.reason(m)));
+            }
+        }
+        for (CallEdit c : src.creations()) {
+            eq("ast target of new " + c.text(), String.valueOf(r.target(c)), String.valueOf(r.target((ObjectCreation) c.ast())));
+        }
+        for (MethodEdit m : src.methods()) {
+            eq("ast signature of " + m.name(), String.valueOf(r.signature(m)), String.valueOf(r.signature((MethodDecl) m.ast())));
+        }
+        // 型の解決で絞ってから書き換える
+        MethodCall first = src.find(MethodCall.class, c -> c.name().equals("first")).get(0);
+        eq("ast: target owner", "p.Base", r.target(first).owner());
+        eq("ast: type of a name", "java.lang.String", r.typeOf(src.find(Name.class, n -> n.name().equals("name")).get(0)));
     }
 
     private static void child(TypeResolver resolver, JavaSource src) {

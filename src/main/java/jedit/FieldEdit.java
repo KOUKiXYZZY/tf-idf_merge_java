@@ -58,6 +58,11 @@ public final class FieldEdit {
         return source.node(context);
     }
 
+    /** この宣言の構文のクラス。 */
+    public FieldDecl ast() {
+        return (FieldDecl) source.astTree().enclosing(context);
+    }
+
     /** 元の記述の行番号（1 始まり）。 */
     public int line() {
         return context.getStart().getLine();

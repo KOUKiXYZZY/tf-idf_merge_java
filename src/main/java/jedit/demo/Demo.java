@@ -5,6 +5,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
+import jedit.Assignment;
 import jedit.CallEdit;
 import jedit.JavaSource;
 import jedit.MethodEdit;
@@ -28,6 +29,10 @@ public final class Demo {
         // 空のメソッドに文を足す
         for (MethodEdit m : src.methods("reset")) {
             m.insertAtStart("total = 0;");
+        }
+        // 構文のクラスで探す: total を更新している文の後ろに、表示を足す
+        for (Assignment a : src.find(Assignment.class, x -> x.target().text().equals("total"))) {
+            a.statement().insertAfter("System.out.println(total);");
         }
 
         Compat.utf8(System.out).print(src.text());
