@@ -31,6 +31,34 @@ public final class MethodCall extends Expression {
         return arguments(this, context);
     }
 
+    /** 名前の前に書いた型引数を順に（{@code obj.<T, U>foo()} の T、U）。なければ空。 */
+    public List<Type> typeArguments() {
+        List<ParserRuleContext> types = new ArrayList<>();
+        JavaParser.NonWildcardTypeArgumentsContext explicit = explicitTypeArguments();
+        if (explicit != null) {
+            types.addAll(explicit.typeList().typeType());
+        }
+        ParserRuleContext invocation = AstExpressions.invocation(context);
+        if (invocation instanceof JavaParser.SuperSuffixContext
+                && ((JavaParser.SuperSuffixContext) invocation).typeArguments() != null) {
+            types.addAll(((JavaParser.SuperSuffixContext) invocation).typeArguments().typeArgument());
+        }
+        return parts(types, Type.class);
+    }
+
+    /** {@code obj.<T>foo()} と {@code <T>foo()} の型引数。ほかの形なら null。 */
+    private JavaParser.NonWildcardTypeArgumentsContext explicitTypeArguments() {
+        if (context instanceof JavaParser.MemberReferenceExpressionContext) {
+            JavaParser.ExplicitGenericInvocationContext e =
+                    ((JavaParser.MemberReferenceExpressionContext) context).explicitGenericInvocation();
+            return e == null ? null : e.nonWildcardTypeArguments();
+        }
+        if (context instanceof JavaParser.PrimaryExpressionContext) {
+            return ((JavaParser.PrimaryExpressionContext) context).primary().nonWildcardTypeArguments();
+        }
+        return null;
+    }
+
     /** {@code A.super.foo()} の形か。そのとき receiver() は {@code A}。 */
     public boolean isQualifiedSuper() {
         return AstExpressions.isQualifiedSuper(context);

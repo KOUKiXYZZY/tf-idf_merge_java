@@ -19,6 +19,11 @@ public final class AstTests {
         basics();
         names();
         calls();
+        creations();
+        operators();
+        lambdas();
+        types();
+        annotationsAndParameters();
 
         System.out.println(passed + " passed, " + failed + " failed");
         System.out.println(failed == 0 ? "ALL PASSED" : "FAILED");
@@ -176,6 +181,399 @@ public final class AstTests {
         read("n.arguments()", "1", () -> c5.arguments());
     }
 
+    // ---------------------------------------------------------------- new、配列の初期値、クラスリテラル
+
+    private static void creations() {
+        {
+            ObjectCreation n = first(ObjectCreation.class, E("new a.b.C<T>(1) { int f; }"), "new a.b.C<T>(1) { int f; }");
+            read("n.typeName()", "C", () -> n.typeName());
+            read("n.type()", "a.b.C<T>", () -> n.type());
+            read("n.type().name()", "a.b.C", () -> n.type().name());
+            read("n.type().typeArguments()", "T", () -> n.type().typeArguments());
+            read("n.arguments()", "1", () -> n.arguments());
+            read("n.outer()", "null", () -> n.outer());
+            read("n.hasBody()", "true", () -> n.hasBody());
+        }
+        {
+            ObjectCreation n = first(ObjectCreation.class, E("new C()"), "new C()");
+            read("n.hasBody()", "false", () -> n.hasBody());
+            read("n.arguments()", "", () -> n.arguments());
+        }
+        {
+            ObjectCreation n = first(ObjectCreation.class, E("outer.new D(1)"), "outer.new D(1)");
+            read("n.text()", "outer.new D(1)", () -> n.text());
+            read("n.typeName()", "D", () -> n.typeName());
+            read("n.type()", "null", () -> n.type());
+            read("n.outer()", "outer", () -> n.outer());
+            read("n.arguments()", "1", () -> n.arguments());
+        }
+        {
+            MethodCall n = first(MethodCall.class, E("new C().go()"), "new C().go()");
+            read("kind(n.receiver())", "ObjectCreation", () -> kind(n.receiver()));
+        }
+        {
+            JavaSource s = group(ArrayCreation.class, E("new int[3][]"), "new int[3][]");
+            ArrayCreation n = first(s, ArrayCreation.class);
+            read("n.elementType().name()", "int", () -> n.elementType().name());
+            read("n.dimensions()", "3", () -> n.dimensions());
+            read("n.dimensionCount()", "2", () -> n.dimensionCount());
+            read("n.initializer()", "null", () -> n.initializer());
+            read("s.find(ObjectCreation.class)", "", () -> s.find(ObjectCreation.class));
+        }
+        {
+            ArrayCreation n = first(ArrayCreation.class, E("new int[] {1, 2}"), "new int[] {1, 2}");
+            read("n.dimensions()", "", () -> n.dimensions());
+            read("n.dimensionCount()", "1", () -> n.dimensionCount());
+            read("n.initializer()", "{1, 2}", () -> n.initializer());
+            read("n.initializer().elements()", "1 ~ 2", () -> n.initializer().elements());
+        }
+        {
+            JavaSource s = group(ArrayInitializer.class, S("int[][] v = {{1}, {2, 3}};"), "int[][] v = {{1}, {2, 3}};");
+            read("s.find(ArrayInitializer.class)", "{{1}, {2, 3}} ~ {1} ~ {2, 3}", () -> s.find(ArrayInitializer.class));
+        }
+        {
+            ClassLiteral n = first(ClassLiteral.class, E("int.class"), "int.class");
+            read("n.type().name()", "int", () -> n.type().name());
+            read("n.type().isPrimitive()", "true", () -> n.type().isPrimitive());
+        }
+        {
+            ClassLiteral n = first(ClassLiteral.class, E("void.class"), "void.class");
+            read("n.type().isVoid()", "true", () -> n.type().isVoid());
+        }
+        {
+            ClassLiteral n = first(ClassLiteral.class, E("String[].class"), "String[].class");
+            read("n.type()", "String[]", () -> n.type());
+            read("n.type().name()", "String", () -> n.type().name());
+            read("n.type().arrayDimensions()", "1", () -> n.type().arrayDimensions());
+        }
+    }
+
+    // ---------------------------------------------------------------- 演算子、instanceof、条件、キャスト
+
+    private static void operators() {
+        {
+            Unary n = first(Unary.class, E("-a"), "-a");
+            read("n.operator()", "-", () -> n.operator());
+            read("n.operand()", "a", () -> n.operand());
+            read("n.isPostfix()", "false", () -> n.isPostfix());
+        }
+        {
+            Unary n = first(Unary.class, S("i++;"), "i++;");
+            read("n.operator()", "++", () -> n.operator());
+            read("n.operand()", "i", () -> n.operand());
+            read("n.isPostfix()", "true", () -> n.isPostfix());
+        }
+        {
+            Unary n = first(Unary.class, S("--i;"), "--i;");
+            read("n.operator()", "--", () -> n.operator());
+            read("n.isPostfix()", "false", () -> n.isPostfix());
+        }
+        {
+            Binary n = first(Binary.class, E("a + b * c"), "a + b * c");
+            read("n.left()", "a", () -> n.left());
+            read("n.operator()", "+", () -> n.operator());
+            read("n.right()", "b * c", () -> n.right());
+        }
+        binaryOperator("a << b", "<<");
+        binaryOperator("a >>> b", ">>>");
+        binaryOperator("a >= b", ">=");
+        {
+            JavaSource s = group(Assignment.class, S("y += 2;"), "y += 2;");
+            Assignment n = first(s, Assignment.class);
+            read("n.target()", "y", () -> n.target());
+            read("n.operator()", "+=", () -> n.operator());
+            read("n.value()", "2", () -> n.value());
+            read("s.find(Binary.class)", "", () -> s.find(Binary.class));
+        }
+        {
+            Assignment n = first(Assignment.class, S("a = b = c;"), "a = b = c;");
+            read("n.target()", "a", () -> n.target());
+            read("n.value()", "b = c", () -> n.value());
+            read("kind(n.value())", "Assignment", () -> kind(n.value()));
+        }
+        {
+            Assignment n = first(Assignment.class, S("y >>>= 1;"), "y >>>= 1;");
+            read("n.operator()", ">>>=", () -> n.operator());
+        }
+        {
+            InstanceOf n = first(InstanceOf.class, E("a instanceof String"), "a instanceof String");
+            read("n.expression()", "a", () -> n.expression());
+            read("n.type().name()", "String", () -> n.type().name());
+            read("n.pattern()", "null", () -> n.pattern());
+        }
+        {
+            InstanceOf n = first(InstanceOf.class, E("a instanceof String s"), "a instanceof String s");
+            read("n.type()", "null", () -> n.type());
+            read("n.pattern()", "String s", () -> n.pattern());
+            read("n.pattern().typeName()", "String", () -> n.pattern().typeName());
+            read("n.pattern().variableName()", "s", () -> n.pattern().variableName());
+            read("n.pattern().type()", "null", () -> n.pattern().type());
+            read("n.find(Type.class)", "", () -> n.find(Type.class));
+        }
+        {
+            InstanceOf n = first(InstanceOf.class, E("a instanceof List<String> s"), "a instanceof List<String> s");
+            read("n.pattern().typeName()", "List", () -> n.pattern().typeName());
+            read("n.pattern().variableName()", "s", () -> n.pattern().variableName());
+            read("n.pattern().type()", "null", () -> n.pattern().type());
+        }
+        {
+            InstanceOf n = first(InstanceOf.class, E("a instanceof final String s"), "a instanceof final String s");
+            read("n.type()", "null", () -> n.type());
+            read("n.pattern()", "final String s", () -> n.pattern());
+            read("n.pattern().type().name()", "String", () -> n.pattern().type().name());
+            read("n.pattern().typeName()", "String", () -> n.pattern().typeName());
+            read("n.pattern().variableName()", "s", () -> n.pattern().variableName());
+            read("n.pattern().components()", "", () -> n.pattern().components());
+        }
+        {
+            InstanceOf n = first(InstanceOf.class, E("a instanceof Point(int p, int q)"), "a instanceof Point(int p, int q)");
+            read("n.pattern().typeName()", "Point", () -> n.pattern().typeName());
+            read("n.pattern().type().name()", "Point", () -> n.pattern().type().name());
+            read("n.pattern().variableName()", "null", () -> n.pattern().variableName());
+            read("n.pattern().components()", "int p ~ int q", () -> n.pattern().components());
+            read("n.pattern().components().get(0).variableName()", "p",
+                    () -> n.pattern().components().get(0).variableName());
+            read("n.pattern().components().get(0).type().name()", "int",
+                    () -> n.pattern().components().get(0).type().name());
+        }
+        {
+            Conditional n = first(Conditional.class, E("a ? b : c"), "a ? b : c");
+            read("n.condition()", "a", () -> n.condition());
+            read("n.thenExpression()", "b", () -> n.thenExpression());
+            read("n.elseExpression()", "c", () -> n.elseExpression());
+        }
+        {
+            Cast n = first(Cast.class, E("(T) y"), "(T) y");
+            read("n.type().name()", "T", () -> n.type().name());
+            read("n.types()", "T", () -> n.types());
+            read("n.expression()", "y", () -> n.expression());
+        }
+        {
+            Cast n = first(Cast.class, E("(A & B) y"), "(A & B) y");
+            read("n.type().name()", "A", () -> n.type().name());
+            read("n.types()", "A ~ B", () -> n.types());
+        }
+    }
+
+    private static void binaryOperator(String expression, String expected) {
+        Binary n = first(Binary.class, E(expression), expression);
+        read("n.operator()", expected, () -> n.operator());
+    }
+
+    // ---------------------------------------------------------------- ラムダ式、メソッド参照、呼び出しの型引数
+
+    private static void lambdas() {
+        {
+            Lambda n = first(Lambda.class, E("y -> y + 1"), "y -> y + 1");
+            read("n.parameters()", "y", () -> n.parameters());
+            read("n.parameters().get(0).name()", "y", () -> n.parameters().get(0).name());
+            read("n.parameters().get(0).type()", "null", () -> n.parameters().get(0).type());
+            read("n.body()", "y + 1", () -> n.body());
+            read("kind(n.body())", "Binary", () -> kind(n.body()));
+        }
+        {
+            Lambda n = first(Lambda.class, E("(a, b) -> a"), "(a, b) -> a");
+            read("n.parameters()", "a ~ b", () -> n.parameters());
+        }
+        {
+            Lambda n = first(Lambda.class, E("(int a, final int b) -> a"), "(int a, final int b) -> a");
+            read("n.parameters().get(1).name()", "b", () -> n.parameters().get(1).name());
+            read("n.parameters().get(1).type().name()", "int", () -> n.parameters().get(1).type().name());
+            read("n.parameters().get(1).isFinal()", "true", () -> n.parameters().get(1).isFinal());
+            read("n.parameters().get(0).isFinal()", "false", () -> n.parameters().get(0).isFinal());
+        }
+        {
+            Lambda n = first(Lambda.class, E("(var a, var b) -> a"), "(var a, var b) -> a");
+            read("n.parameters().get(0).name()", "a", () -> n.parameters().get(0).name());
+            read("n.parameters().get(0).type()", "null", () -> n.parameters().get(0).type());
+        }
+        {
+            Lambda n = first(Lambda.class, E("() -> 1"), "() -> 1");
+            read("n.parameters()", "", () -> n.parameters());
+            read("kind(n.body())", "Literal", () -> kind(n.body()));
+        }
+        {
+            MethodReference n = first(MethodReference.class, E("String::valueOf"), "String::valueOf");
+            read("kind(n.scope())", "Name", () -> kind(n.scope()));
+            read("n.scope()", "String", () -> n.scope());
+            read("n.name()", "valueOf", () -> n.name());
+            read("n.typeArguments()", "", () -> n.typeArguments());
+        }
+        {
+            MethodReference n = first(MethodReference.class, E("int[]::new"), "int[]::new");
+            read("kind(n.scope())", "Type", () -> kind(n.scope()));
+            read("n.name()", "new", () -> n.name());
+        }
+        {
+            MethodReference n = first(MethodReference.class, E("ArrayList::new"), "ArrayList::new");
+            read("kind(n.scope())", "Type", () -> kind(n.scope()));
+        }
+        {
+            MethodReference n = first(MethodReference.class, E("this::<T>foo"), "this::<T>foo");
+            read("kind(n.scope())", "This", () -> kind(n.scope()));
+            read("n.name()", "foo", () -> n.name());
+            read("n.typeArguments()", "T", () -> n.typeArguments());
+        }
+        {
+            MethodCall n = first(MethodCall.class, E("obj.<T, U>foo(1)"), "obj.<T, U>foo(1)");
+            read("n.typeArguments()", "T ~ U", () -> n.typeArguments());
+        }
+        {
+            MethodCall n = first(MethodCall.class, E("foo(1)"), "foo(1)");
+            read("n.typeArguments()", "", () -> n.typeArguments());
+        }
+        {
+            MethodCall n = first(MethodCall.class, S("<T>foo(1);"), "<T>foo(1);");
+            read("n.typeArguments()", "T", () -> n.typeArguments());
+        }
+    }
+
+    // ---------------------------------------------------------------- 型、型引数の宣言
+
+    private static void types() {
+        {
+            Type n = first(Type.class, C("List<? extends T> a;"), "List<? extends T> a;");
+            read("n.name()", "List", () -> n.name());
+            read("n.typeArguments()", "? extends T", () -> n.typeArguments());
+            read("n.typeArguments().get(0).isWildcard()", "true", () -> n.typeArguments().get(0).isWildcard());
+            read("n.typeArguments().get(0).hasSuperBound()", "false", () -> n.typeArguments().get(0).hasSuperBound());
+            read("n.typeArguments().get(0).bounds()", "T", () -> n.typeArguments().get(0).bounds());
+            read("n.typeArguments().get(0).name()", "?", () -> n.typeArguments().get(0).name());
+            read("n.arrayDimensions()", "0", () -> n.arrayDimensions());
+            read("n.isPrimitive()", "false", () -> n.isPrimitive());
+            read("n.isWildcard()", "false", () -> n.isWildcard());
+        }
+        {
+            Type n = first(Type.class, C("Map.Entry<K, ? super V>[] b;"), "Map.Entry<K, ? super V>[] b;");
+            read("n.text()", "Map.Entry<K, ? super V>[]", () -> n.text());
+            read("n.name()", "Map.Entry", () -> n.name());
+            read("n.arrayDimensions()", "1", () -> n.arrayDimensions());
+            read("n.typeArguments()", "K ~ ? super V", () -> n.typeArguments());
+            read("n.typeArguments().get(1).hasSuperBound()", "true", () -> n.typeArguments().get(1).hasSuperBound());
+            read("n.typeArguments().get(0).isWildcard()", "false", () -> n.typeArguments().get(0).isWildcard());
+            read("n.typeArguments().get(0).name()", "K", () -> n.typeArguments().get(0).name());
+        }
+        {
+            Type n = first(Type.class, C("java.util.List<String> c;"), "java.util.List<String> c;");
+            read("n.name()", "java.util.List", () -> n.name());
+        }
+        {
+            Type n = first(Type.class, C("Outer<A>.Inner<B> d;"), "Outer<A>.Inner<B> d;");
+            read("n.name()", "Outer.Inner", () -> n.name());
+            read("n.typeArguments()", "A ~ B", () -> n.typeArguments());
+        }
+        {
+            Type n = first(Type.class, C("int @M [] e;"), "int @M [] e;");
+            read("n.name()", "int", () -> n.name());
+            read("n.isPrimitive()", "false", () -> n.isPrimitive());
+            read("n.arrayDimensions()", "1", () -> n.arrayDimensions());
+            read("n.annotations()", "@M", () -> n.annotations());
+        }
+        {
+            Type n = first(Type.class, C("int f;"), "int f;");
+            read("n.isPrimitive()", "true", () -> n.isPrimitive());
+            read("n.isVoid()", "false", () -> n.isVoid());
+        }
+        {
+            Type n = first(Type.class, C("List<?> g;"), "List<?> g;");
+            read("n.typeArguments().get(0).isWildcard()", "true", () -> n.typeArguments().get(0).isWildcard());
+            read("n.typeArguments().get(0).bounds()", "", () -> n.typeArguments().get(0).bounds());
+        }
+        {
+            Type n = first(Type.class, C("void f() { }"), "void f() { }");
+            read("n.isVoid()", "true", () -> n.isVoid());
+            read("n.name()", "void", () -> n.name());
+        }
+        {
+            JavaSource s = group(Type.class, C("int f() { return 0; }"), "int f() { return 0; }");
+            read("s.find(Type.class)", "int", () -> s.find(Type.class));
+        }
+        {
+            JavaSource s = group(Type.class, C("List<String> h;"), "List<String> h;");
+            read("s.find(Type.class)", "List<String> ~ String", () -> s.find(Type.class));
+        }
+        {
+            JavaSource s = group(Type.class, C("void f() throws E, x.F { }"), "void f() throws E, x.F { }");
+            read("s.find(Type.class)", "void ~ E ~ x.F", () -> s.find(Type.class));
+            read("s.find(Type.class).get(2).name()", "x.F", () -> s.find(Type.class).get(2).name());
+        }
+        {
+            String src = "class A<T extends B & C, U> { }";
+            JavaSource s = group(TypeParameter.class, src, src);
+            TypeParameter n = first(s, TypeParameter.class);
+            read("s.find(TypeParameter.class)", "T extends B & C ~ U", () -> s.find(TypeParameter.class));
+            read("n.name()", "T", () -> n.name());
+            read("n.bounds()", "B ~ C", () -> n.bounds());
+            read("s.find(TypeParameter.class).get(1).bounds()", "", () -> s.find(TypeParameter.class).get(1).bounds());
+        }
+    }
+
+    // ---------------------------------------------------------------- アノテーション、仮引数
+
+    private static void annotationsAndParameters() {
+        {
+            String member = "@X(1) @Y(a = 1, b = {2, 3}) @Z @p.Q(value = 5) void h() { }";
+            JavaSource s = group(Annotation.class, C(member), member);
+            Annotation n = first(s, Annotation.class);
+            List<Annotation> a = s.find(Annotation.class);
+            read("s.find(Annotation.class)", "@X(1) ~ @Y(a = 1, b = {2, 3}) ~ @Z ~ @p.Q(value = 5)", () -> a);
+            read("n.name()", "X", () -> n.name());
+            read("n.names()", "", () -> n.names());
+            read("n.value()", "1", () -> n.value());
+            read("n.value(\"value\")", "1", () -> n.value("value"));
+            read("a.get(1).name()", "Y", () -> a.get(1).name());
+            read("a.get(1).names()", "a b", () -> a.get(1).names());
+            read("a.get(1).value()", "null", () -> a.get(1).value());
+            read("a.get(1).value(\"a\")", "1", () -> a.get(1).value("a"));
+            read("kind(a.get(1).value(\"b\"))", "ArrayInitializer", () -> kind(a.get(1).value("b")));
+            read("((ArrayInitializer) a.get(1).value(\"b\")).elements()", "2 ~ 3",
+                    () -> ((ArrayInitializer) a.get(1).value("b")).elements());
+            read("a.get(1).value(\"c\")", "null", () -> a.get(1).value("c"));
+            read("a.get(2).names()", "", () -> a.get(2).names());
+            read("a.get(2).value()", "null", () -> a.get(2).value());
+            read("a.get(3).name()", "p.Q", () -> a.get(3).name());
+            read("a.get(3).names()", "value", () -> a.get(3).names());
+            read("a.get(3).value()", "5", () -> a.get(3).value());
+        }
+        {
+            JavaSource s = group(Annotation.class, C("@A({@B, @C(1)}) int f;"), "@A({@B, @C(1)}) int f;");
+            Annotation n = first(s, Annotation.class);
+            read("kind(n.value())", "ArrayInitializer", () -> kind(n.value()));
+            read("kinds(((ArrayInitializer) n.value()).elements())", "Annotation Annotation",
+                    () -> kinds(((ArrayInitializer) n.value()).elements()));
+            read("s.find(Annotation.class).size()", "3", () -> s.find(Annotation.class).size());
+        }
+        {
+            String member = "void f(final T a, @N String c, int... b) { }";
+            JavaSource s = group(Parameter.class, C(member), member);
+            List<Parameter> p = s.find(Parameter.class);
+            read("s.find(Parameter.class)", "final T a ~ @N String c ~ int... b", () -> p);
+            read("p.get(0).name()", "a", () -> p.get(0).name());
+            read("p.get(0).isFinal()", "true", () -> p.get(0).isFinal());
+            read("p.get(0).type().name()", "T", () -> p.get(0).type().name());
+            read("p.get(0).isVarArgs()", "false", () -> p.get(0).isVarArgs());
+            read("p.get(1).annotations()", "@N", () -> p.get(1).annotations());
+            read("p.get(1).isFinal()", "false", () -> p.get(1).isFinal());
+            read("p.get(2).name()", "b", () -> p.get(2).name());
+            read("p.get(2).isVarArgs()", "true", () -> p.get(2).isVarArgs());
+            read("p.get(2).type().name()", "int", () -> p.get(2).type().name());
+        }
+        {
+            String src = "record P(@X int a, String... b) { }";
+            JavaSource s = group(Parameter.class, src, src);
+            Parameter n = first(s, Parameter.class);
+            read("s.find(Parameter.class)", "@X int a ~ String... b", () -> s.find(Parameter.class));
+            read("n.name()", "a", () -> n.name());
+            read("n.annotations()", "@X", () -> n.annotations());
+            read("n.type().name()", "int", () -> n.type().name());
+            read("s.find(Parameter.class).get(1).isVarArgs()", "true", () -> s.find(Parameter.class).get(1).isVarArgs());
+        }
+        {
+            JavaSource s = group(Parameter.class, C("void h(A this, int x) { }"), "void h(A this, int x) { }");
+            read("s.find(Parameter.class)", "int x", () -> s.find(Parameter.class));
+        }
+    }
+
     // ---------------------------------------------------------------- 道具
 
     /** 文 1 つをメソッドの本体に入れたソース。 */
@@ -202,7 +600,12 @@ public final class AstTests {
 
     /** 組を始めて、そのクラスの最初のものを返す。なければ null（以後の read が失敗として数える）。 */
     private static <T extends AstNode> T first(Class<T> kind, String source, String content) {
-        List<T> found = group(kind, source, content).find(kind);
+        return first(group(kind, source, content), kind);
+    }
+
+    /** s の中の、そのクラスの最初のもの。なければ null（以後の read が失敗として数える）。 */
+    private static <T extends AstNode> T first(JavaSource s, Class<T> kind) {
+        List<T> found = s.find(kind);
         return found.isEmpty() ? null : found.get(0);
     }
 

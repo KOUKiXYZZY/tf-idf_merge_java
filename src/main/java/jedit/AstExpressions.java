@@ -1,5 +1,9 @@
 package jedit;
 
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Set;
+
 import org.antlr.v4.runtime.ParserRuleContext;
 
 import jedit.parser.JavaParser;
@@ -13,10 +17,14 @@ import jedit.parser.JavaParser;
  * 実引数だけなら ConstructorCall、名前と実引数なら MethodCall、名前だけなら FieldAccess。
  */
 final class AstExpressions {
+    /** 代入の演算子。BinaryOperatorExpression のうち、これらは Assignment、ほかは Binary。 */
+    private static final Set<String> ASSIGNMENT_OPERATORS = new HashSet<>(Arrays.asList(
+            "=", "+=", "-=", "*=", "/=", "&=", "|=", "^=", ">>=", ">>>=", "<<=", "%="));
+
     private AstExpressions() {
     }
 
-    /** 式のノードなら対応するクラス。違えば（またはまだクラスのない式なら）null。 */
+    /** 式のノード（配列の初期値を含む）なら対応するクラス。違えば（またはまだクラスのない switch 式なら）null。 */
     static AstNode create(JavaSource source, ParserRuleContext context) {
         if (context instanceof JavaParser.PrimaryExpressionContext) {
             JavaParser.PrimaryContext p = ((JavaParser.PrimaryExpressionContext) context).primary();
@@ -38,7 +46,10 @@ final class AstExpressions {
             if (p.identifier() != null) {
                 return new Name(source, context);
             }
-            return null; // T.class は後のタスク
+            if (p.typeTypeOrVoid() != null) {
+                return new ClassLiteral(source, context);
+            }
+            return null;
         }
         if (context instanceof JavaParser.SquareBracketExpressionContext) {
             return new ArrayAccess(source, context);
@@ -49,14 +60,49 @@ final class AstExpressions {
                 return new This(source, context);
             }
             if (m.NEW() != null) {
-                return null; // outer.new D() は後のタスク
+                return new ObjectCreation(source, context);
             }
             return invocationOf(source, context);
         }
         if (context instanceof JavaParser.MethodCallExpressionContext) {
             return invocationOf(source, context);
         }
-        return null;
+        if (context instanceof JavaParser.MethodReferenceExpressionContext) {
+            return new MethodReference(source, context);
+        }
+        if (context instanceof JavaParser.ObjectCreationExpressionContext) {
+            boolean array = ((JavaParser.ObjectCreationExpressionContext) context).creator().arrayCreatorRest() != null;
+            return array ? new ArrayCreation(source, context) : new ObjectCreation(source, context);
+        }
+        if (context instanceof JavaParser.UnaryOperatorExpressionContext
+                || context instanceof JavaParser.PostIncrementDecrementOperatorExpressionContext) {
+            return new Unary(source, context);
+        }
+        if (context instanceof JavaParser.BinaryOperatorExpressionContext) {
+            boolean assignment = ASSIGNMENT_OPERATORS.contains(Binary.operator(context));
+            return assignment ? new Assignment(source, context) : new Binary(source, context);
+        }
+        if (context instanceof JavaParser.InstanceOfOperatorExpressionContext) {
+            return new InstanceOf(source, context);
+        }
+        if (context instanceof JavaParser.TernaryExpressionContext) {
+            return new Conditional(source, context);
+        }
+        if (context instanceof JavaParser.CastExpressionContext) {
+            return new Cast(source, context);
+        }
+        if (context instanceof JavaParser.ExpressionLambdaContext) {
+            return new Lambda(source, context);
+        }
+        if (context instanceof JavaParser.ArrayInitializerContext
+                || context instanceof JavaParser.ElementValueArrayInitializerContext) {
+            return new ArrayInitializer(source, context);
+        }
+        if (context instanceof JavaParser.AnnotationValueContext) {
+            boolean array = ((JavaParser.AnnotationValueContext) context).LBRACE() != null;
+            return array ? new ArrayInitializer(source, context) : null;
+        }
+        return null; // switch 式は後のタスク
     }
 
     /** 名前と実引数の有無で、呼び出しかフィールドの参照のクラスを作る。 */
