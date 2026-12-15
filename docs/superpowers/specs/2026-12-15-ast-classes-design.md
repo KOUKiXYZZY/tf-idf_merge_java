@@ -155,18 +155,41 @@ List<MethodCall> calls = src.find(MethodCall.class); // src.ast().find(...) と�
   余分なかっこが付くのは構わないが、足りなくて意味が変わるのは不可。
 - `remove()` — 下の表のとおり。表にない種類は `UnsupportedOperationException`。
 - `insertBefore(String code)` / `insertAfter(String code)` — 文、メンバーや型の宣言、import で使える。同じインデントの新しい行として入れる。
-  文は、ブロックか `switch` の `case` の直下にあるときだけ。波かっこなしの本体（`if (x) foo();` の `foo();`）では
-  `UnsupportedOperationException`。それ以外の種類でも `UnsupportedOperationException`。
+  それ以外の種類では `UnsupportedOperationException`。
+  - 文は、文が並ぶ所（ブロックの直下、`case A:` の形の `case` の直下）にあるときだけ。
+  - 宣言の `insertBefore` は、その宣言の「直前に続くコメント」（Javadoc など）の前に入れる。Javadoc と宣言の間には入れない。
+    境目は、既存の `declaration()` と同じ決め方（空行で離れたコメントは含めない。`detachComments` に従う）。
 
 `remove()` ができる種類:
 
 | 種類 | 消し方 |
 |---|---|
-| 文（`Statement` のすべて） | 今の `Node.remove()` と同じ。行ごと消す。`else` の後ろなら `else` も消す。波かっこなしの本体なら `{}` にする |
+| 文（`Statement`） | 今の `Node.remove()` と同じ。行ごと消す。`else` の後ろなら `else` も消す。波かっこなしの本体なら `{}` にする |
 | `MethodDecl`、`ConstructorDecl`、`FieldDecl` | 今の `MethodEdit.remove()` / `FieldEdit.remove()` と同じ。修飾子と直前の Javadoc ごと消す |
 | 型の宣言（`TypeDecl`）、`Initializer` | 上と同じ消し方（修飾子と直前の Javadoc ごと） |
 | `ImportDecl`、`Annotation` | その記述を消す。行にほかに何もなければ行ごと |
-| 式（`Expression`） | **新しい編集その 2。** 式が文そのもの（`foo();` の `foo()`）なら、その文を消す。呼び出しや `new` の引数なら、カンマごと消す。それ以外（`int v = calc();` の `calc()` など）は `UnsupportedOperationException` |
+| 式（`Expression`） | **新しい編集その 2。** 式が文そのもの（`foo();` の `foo()`）なら、その文を消す（文の決まりに従う）。呼び出しや `new` の引数なら、カンマごと消す。それ以外（`int v = calc();` の `calc()` など）は `UnsupportedOperationException` |
+
+### 止める場面（判断）
+
+出力の検査は「構文として読めるか」だけで、この文法は Java として正しくない形もいくつか受け入れる。
+そのため、次の場面は構文エラーにならずに壊れる。構造から機械的に見分けられるので、`UnsupportedOperationException` で止める。
+
+| 場面 | 例 | 扱い |
+|---|---|---|
+| 波かっこなしの本体の前後への挿入 | `if (x) foo();` の `foo();` | 例外 |
+| `case A ->` の右側の文の前後への挿入 | `case 1 -> foo();` の `foo();` | 例外 |
+| `case A ->` の右側の文の `remove()` | 同上 | `switch` 文なら `{}` にする（`case 1 -> {}`）。`switch` 式なら値がなくなるので例外 |
+| 文として書かれていない `Block` の `remove()` と前後への挿入 | メソッドや初期化子の本体、`try` / `catch` / `finally` の本体、ラムダ式の本体、`case A ->` の右側のブロック | 例外（`static { }` の本体を消すと `static` が次のフィールドに付く、など） |
+| 文そのものである式の `replaceWith` で、置き換える式が文にできない種類 | `wrap(a);` を `a` に（`a;` は Java の文ではない） | 例外。文にできるのは、呼び出し、`new`、代入、`++` / `--` |
+| 上の表にない種類の `remove()`、式の `remove()` で決まりに合わないもの | `int v = calc();` の `calc()` | 例外 |
+
+`switch` 式の `case 1 -> foo();` の `foo()` は、Java では値だが、この文法では式だけの文になる。
+木のとおり `ExpressionStatement` として扱い（`statement()` も返す）、編集は上の表の決まりで止める。
+
+`replace(String code)` に渡された文字列の中身は調べない（構文として読めるかだけを確かめる。今までと同じ）。
+
+実装していて同じ種類の場面がほかに見つかったら、同じ考え方で止める。止めるか迷ったら止める。
 
 種類ごとの編集（既存の編集対象に回す）:
 
@@ -257,7 +280,7 @@ JDK のよく使うクラスと重なる名前は避ける（`Class`、`Enum`、
 |---|---|---|
 | `CatchClause` | `catch (A \| B e) { }` | `parameterName()`、`exceptionTypes()`、`body()` |
 | `Resource` | `try (...)` の中の 1 つ | `name()`、`type()`、`initializer()`（名前だけなら null） |
-| `SwitchCase` | `case` 1 つ分（`switch` 式のものも） | `labels()`（`default` なら空）、`isDefault()`、`isArrow()`、`guard()`、`statements()` |
+| `SwitchCase` | `case` 1 つ分（`switch` 式のものも） | `labels()`（`default` なら空）、`isDefault()`、`hasNull()`、`variableName()`、`isArrow()`、`guard()`、`statements()` |
 
 ### 式
 
@@ -280,14 +303,14 @@ JDK のよく使うクラスと重なる名前は避ける（`Class`、`Enum`、
 | `Unary` | `-a`、`!a`、`++i`、`i++` | `operator()`、`operand()`、`isPostfix()` |
 | `Binary` | `a + b`、`a && b`、`a << b` | `left()`、`operator()`、`right()` |
 | `Assignment` | `a = b`、`a += b` | `target()`、`operator()`、`value()` |
-| `InstanceOf` | `a instanceof T`、`a instanceof T t` | `expression()`、`type()`、`pattern()` |
+| `InstanceOf` | `a instanceof T`、`a instanceof T t` | `expression()`、`type()`（変数のない形のとき）、`pattern()`（変数や分解のある形のとき） |
 | `Conditional` | `a ? b : c` | `condition()`、`thenExpression()`、`elseExpression()` |
 | `Cast` | `(T) a` | `type()`、`types()`（`(A & B) a` のとき）、`expression()` |
 | `Lambda` | `x -> x + 1`、`(a, b) -> { }` | `parameters()`、`body()`（`Expression` か `Block`） |
 | `MethodReference` | `a::b`、`T::new` | `scope()`（`Expression` か `Type`）、`name()`（`T::new` なら `new`）、`typeArguments()` |
 | `SwitchExpression` | 式として使う `switch` | `selector()`、`cases()` |
 
-式の部品: `MatchPattern`（`instanceof` と `case` のパターン。`type()`、`variableName()`、`components()`）。
+式の部品: `MatchPattern`（`instanceof` と `case` のパターン。`typeName()`、`type()`、`variableName()`、`components()`）。
 
 ### 文法との対応
 
@@ -322,11 +345,22 @@ JDK のよく使うクラスと重なる名前は避ける（`Class`、`Enum`、
 `Parameter` は `formalParameter`、`recordComponent`、ラムダ式の引数（型つき、`var` つき、名前だけ）を指す。
 `Type` は `typeType` のほか、`void`、ワイルドカード、`throws` と `catch` の型の名前、`new` の後ろの型の名前を指す。
 
-### 構文の木で表せない所
+### 構文の木で表せない所（判断）
 
-- `A.super.foo()`: `A.super` をまとめたノードが文法の木にない。`receiver()` は `A`（`Name`）を返し、`isQualifiedSuper()` が true になる。
+`AstNode` は必ず文法ノードを 1 つ指す。ノードの一部（トークンの範囲）だけを指す `AstNode` は作らない。
+そのため、文法の木にまとまったノードがない部品は、ノードではなく文字列で返す。
+
+- `A.super.foo()`: `A.super` をまとめたノードがない。`receiver()` は `A`（`Name`）を返し、`isQualifiedSuper()` が true になる。
   `A.super.x` の `FieldAccess` も同じ。
 - `outer.new D()`: 型の記述をまとめたノードがないので、`type()` は null。`typeName()` は `D` を返す。
+- `x instanceof String s`（修飾子のない、ふつうの形）: この文法では `String s` が 1 つの型のノードとして読まれ、型だけのノードがない
+  （既存の `RawType` と `TypeResolver` も、この読まれ方を前提に避けている）。
+  このノードは `Type` にせず、`MatchPattern` にする。`InstanceOf.type()` は null、`pattern()` がその `MatchPattern` を返す。
+  `MatchPattern.typeName()` は `String`、`variableName()` は `s`、`type()` は null。`find(Type.class)` にも出ない。
+  `x instanceof final String s` や `x instanceof Point(int a, int b)` は文法の `pattern` になるので、`type()` も取れる。
+- 古い形の `case String s:`: 型と変数名が並ぶだけで、パターンのノードがない。`labels()` には `Type`（`String`）が入り、
+  変数名は `SwitchCase.variableName()` で返す。
+- `case null, default`: `null` のノードがない。`labels()` には入らず、`hasNull()` と `isDefault()` が true になる。
 - メソッドの `Foo this` の形の仮引数（レシーバの宣言）: `parameters()` に含めない。
 
 ## 既存の API との行き来
@@ -361,8 +395,10 @@ JDK のよく使うクラスと重なる名前は避ける（`Class`、`Enum`、
   式・文・宣言の文法ノードがすべて「文法との対応」のとおりのクラスになることを確かめる。
 - **木としてのつじつま**: このリポジトリ自身のソース（`src/main/java`）と「全部入り」のソースを読んで、すべての `AstNode` について、
   子の範囲が親の範囲の中にあり、順番どおりで重ならないこと、子の `parent()` が自分であること、例外が出ないことを確かめる。
-- **書き換え**: 操作ごとに、結果の文字列を期待と比べる。できない場面で `UnsupportedOperationException` になること。
+- **書き換え**: 操作ごとに、結果の文字列を期待と比べる。「止める場面」の表の 1 行ごとに、`UnsupportedOperationException` になること
+  （`{}` にする行はその結果）を確かめる。宣言の `insertBefore` が Javadoc の前に入ること。
   何も編集しなければ、`text()` が入力と同じ文字列を返すこと。
+- **木で表せない所**: 上に挙げた 6 つの形で、書いたとおりの値が返ること。
 - **この設計のきっかけになった場面**が短く書けること:
   呼び出しの名前、レシーバ（`a.a.bar()` を含む）、文である呼び出しだけを消す、第一引数での置き換え（かっこを含む）、
   名前だけの書き換え、型の解決で絞ってからの書き換え。
