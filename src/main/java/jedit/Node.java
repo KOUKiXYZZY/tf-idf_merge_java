@@ -72,6 +72,16 @@ public final class Node {
     }
 
     /**
+     * このノードがメソッド呼び出し、または new による生成なら、その CallEdit（calls() / creations() が返すものと同じ）。
+     * 名前は call().name() で取れる。それ以外のノードなら null。
+     * 呼び出しそのもののノード（findAll(JavaParser.MethodCallContext.class) や CallEdit.node() で取れるもの）だけが対象で、
+     * それを含む式や文では null。
+     */
+    public CallEdit call() {
+        return source.callAt(context);
+    }
+
+    /**
      * このノードを囲んでいる、いちばん近いメソッドまたはコンストラクタ（methods() / constructors() が返すものと同じ）。
      * フィールドの初期値や初期化子の中など、メソッドの外なら null。
      * 無名クラスのメソッドの中なら、そのメソッド。ラムダ式の中なら、ラムダ式を書いたメソッド。

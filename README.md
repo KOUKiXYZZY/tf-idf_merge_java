@@ -117,6 +117,8 @@ src.calls("debug").forEach(c -> c.node().ancestor(JavaParser.BlockStatementConte
 - 置き換えた（消した）ノードの内側への編集は捨てられる（外側の編集が優先される）。`replace` と `remove` の両方を呼んだら `remove` が優先される。
 - 実引数や仮引数を消すときのカンマの調整はしない。その場合は `CallEdit` / `MethodEdit` を使う。
 - `call.node()`、`method.node()`、`field.node()`、`src.node(ctx)` で既存の編集対象や構文木から `Node` へ。型の解決とは `r.typeOf(node.context())` でつなぐ。
+- 逆に `node.call()` で、種類で見つけた呼び出し（`MethodCallContext`、`new` なら `CreatorContext`）から `CallEdit` へ。
+  名前は `node.call().name()`。呼び出しそのものでないノード（それを含む式や文など）なら null。
 
 ## if / while / for を条件で選んで消す
 

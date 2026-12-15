@@ -687,6 +687,23 @@ public final class EditTests {
         throwsEx("node of another source", IllegalArgumentException.class,
                 () -> JavaSource.parse(src).node(sum.context()));
 
+        String callSrc = "class A {\n    A() {\n        this(1);\n    }\n\n    void f() {\n        obj.bar(2).baz();\n"
+                + "        Object o = new C(3);\n    }\n}\n";
+        JavaSource cs = JavaSource.parse(callSrc);
+        eq("call: the name of a method call found by kind", "this bar baz",
+                cs.findAll(JavaParser.MethodCallContext.class).stream().map(n -> n.call().name())
+                        .collect(java.util.stream.Collectors.joining(" ")));
+        eq("call: the same object as calls()", "true", String.valueOf(
+                cs.calls("bar").get(0).node().call() == cs.calls("bar").get(0)));
+        eq("call: a creation found by kind", "C true", cs.findAll(JavaParser.CreatorContext.class).get(0).call().name()
+                + " " + cs.findAll(JavaParser.CreatorContext.class).get(0).call().isCreation());
+        eq("call: null for a statement that holds a call", "true", String.valueOf(stmt(cs, "obj").call() == null));
+        eq("call: null for the expression around a call", "true", String.valueOf(
+                cs.findAll(JavaParser.MethodCallExpressionContext.class).get(0).call() == null));
+        edit("call: edit the call found by kind", callSrc, callSrc.replace("bar(2)", "bar2(2, x)"),
+                x -> x.findAll(JavaParser.MethodCallContext.class, n -> n.call().name().equals("bar")).get(0)
+                        .call().rename("bar2").addArgument("x"));
+
         edit("replace an expression", src, src.replace("a + b", "a - b"),
                 x -> x.findAll(JavaParser.ExpressionContext.class, n -> n.text().equals("a + b")).get(0).replace("a - b"));
         edit("replace a statement", src, src.replace("return total;", "return total * 2;"),

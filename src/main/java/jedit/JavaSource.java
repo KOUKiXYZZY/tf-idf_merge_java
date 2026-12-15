@@ -41,6 +41,7 @@ public final class JavaSource {
     private final List<MethodEdit> methodEdits = new ArrayList<>();
     private java.util.Map<ParserRuleContext, MethodEdit> methodByContext;
     private final List<CallEdit> callEdits = new ArrayList<>();
+    private java.util.Map<ParserRuleContext, CallEdit> callByContext;
     private final List<FieldEdit> fieldEdits = new ArrayList<>();
     private final List<ParserRuleContext> types = new ArrayList<>();
     private final List<Copy> copies = new ArrayList<>();
@@ -119,6 +120,17 @@ public final class JavaSource {
             }
         }
         return methodByContext.get(context);
+    }
+
+    /** このノードそのものが表すメソッド呼び出しまたは new による生成。なければ null。 */
+    CallEdit callAt(ParserRuleContext context) {
+        if (callByContext == null) {
+            callByContext = new java.util.IdentityHashMap<>();
+            for (CallEdit c : callEdits) {
+                callByContext.put(c.context(), c);
+            }
+        }
+        return callByContext.get(context);
     }
 
     /** すべてのメソッド宣言（コンストラクタを除く）。 */
