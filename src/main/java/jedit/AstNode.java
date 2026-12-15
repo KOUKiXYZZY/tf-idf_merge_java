@@ -1,0 +1,141 @@
+package jedit;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Predicate;
+
+import org.antlr.v4.runtime.ParserRuleContext;
+
+/**
+ * 構文のクラス（MethodCall、If など）すべての親。文法の木のノードを 1 つ指す（以下「指すノード」）。
+ * text() と編集の範囲は、指すノードの範囲になる。同じ構文には常に同じオブジェクトが返る。
+ * 構文としての親子（parent()、children()）は、文法の木の親子ではなく、いちばん近い外側・直接の内側の AstNode。
+ */
+public abstract class AstNode {
+    final JavaSource source;
+    final ParserRuleContext context;
+    /** 構文としての親。Ast が木を作るときにつなぐ。CompilationUnit なら null。 */
+    AstNode parent;
+    /** 構文としての子。Ast が木を作るときに、出てくる順に足す。 */
+    final List<AstNode> children = new ArrayList<>();
+
+    AstNode(JavaSource source, ParserRuleContext context) {
+        this.source = source;
+        this.context = context;
+    }
+
+    /**
+     * 子孫のうち kind のもの（Expression.class のような親のクラスも渡せる）を、出てくる順に返す。自分自身は含まない。
+     * 同じ位置から始まるものは、外側が先。
+     */
+    public <T extends AstNode> List<T> find(Class<T> kind) {
+        return find(kind, n -> true);
+    }
+
+    /** 子孫のうち kind のもので、条件に合うもの。 */
+    public <T extends AstNode> List<T> find(Class<T> kind, Predicate<? super T> condition) {
+        List<T> result = new ArrayList<>();
+        collect(this, kind, condition, result);
+        return result;
+    }
+
+    private static <T extends AstNode> void collect(AstNode parent, Class<T> kind, Predicate<? super T> condition,
+                                                    List<T> result) {
+        for (AstNode child : parent.children) {
+            if (kind.isInstance(child)) {
+                T found = kind.cast(child);
+                if (condition.test(found)) {
+                    result.add(found);
+                }
+            }
+            collect(child, kind, condition, result);
+        }
+    }
+
+    /** 構文としての親（いちばん近い外側の AstNode）。CompilationUnit なら null。 */
+    public AstNode parent() {
+        return parent;
+    }
+
+    /** 構文としての子（直接の内側の AstNode）を、出てくる順に。変更できないリスト。 */
+    public List<AstNode> children() {
+        return Collections.unmodifiableList(children);
+    }
+
+    /** いちばん近い祖先のうち kind のもの。自分自身は含まない。なければ null。 */
+    public <T extends AstNode> T enclosing(Class<T> kind) {
+        for (AstNode p = parent; p != null; p = p.parent) {
+            if (kind.isInstance(p)) {
+                return kind.cast(p);
+            }
+        }
+        return null;
+    }
+
+    /** 元の記述（中の空白とコメントを含む）。 */
+    public String text() {
+        return node().text();
+    }
+
+    /** 元の記述の行番号（1 始まり）。 */
+    public int line() {
+        return node().line();
+    }
+
+    /** 指すノードの Node。文法の木に下りるときに使う。 */
+    public Node node() {
+        return source.node(context);
+    }
+
+    /** この構文の記述を code に置き換える（Node.replace と同じ決まり）。 */
+    public AstNode replace(String code) {
+        node().replace(code);
+        return this;
+    }
+
+    /** この構文を消す。この種類ではできないので UnsupportedOperationException。 */
+    public void remove() {
+        throw unsupported("remove");
+    }
+
+    /** この構文の前に入れる。この種類ではできないので UnsupportedOperationException。 */
+    public AstNode insertBefore(String code) {
+        throw unsupported("insertBefore");
+    }
+
+    /** この構文の後ろに入れる。この種類ではできないので UnsupportedOperationException。 */
+    public AstNode insertAfter(String code) {
+        throw unsupported("insertAfter");
+    }
+
+    private UnsupportedOperationException unsupported(String operation) {
+        return new UnsupportedOperationException(operation + " is not supported for " + getClass().getSimpleName());
+    }
+
+    /** context を指す AstNode が kind なら、それを返す。context が null か、そうでなければ null。 */
+    final <T extends AstNode> T part(ParserRuleContext context, Class<T> kind) {
+        if (context == null) {
+            return null;
+        }
+        AstNode node = source.astTree().at(context);
+        return kind.isInstance(node) ? kind.cast(node) : null;
+    }
+
+    /** 各 context について part を取り、null になるものは飛ばした並び。 */
+    final <T extends AstNode> List<T> parts(List<? extends ParserRuleContext> contexts, Class<T> kind) {
+        List<T> result = new ArrayList<>();
+        for (ParserRuleContext c : contexts) {
+            T node = part(c, kind);
+            if (node != null) {
+                result.add(node);
+            }
+        }
+        return result;
+    }
+
+    /** 自分で持つ編集を rw に流す。流したら true。ここでは何も持たないので false。 */
+    boolean apply(Rewriter rw) {
+        return false;
+    }
+}

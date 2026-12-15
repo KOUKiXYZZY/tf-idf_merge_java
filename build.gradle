@@ -69,7 +69,7 @@ tasks.withType(JavaExec).configureEach {
 // ------------------------------------------------------------ テスト
 //
 // テストは JUnit ではなく、main メソッドを持つクラス（失敗があれば終了コード 1 で終わる）。
-// gradlew build（または gradlew check）で 3 つとも実行される。1 つだけなら gradlew editTests など。
+// gradlew build（または gradlew check）で 4 つとも実行される。1 つだけなら gradlew editTests など。
 
 test {
     enabled = false   // JUnit のテストはない
@@ -80,6 +80,13 @@ task editTests(type: JavaExec) {
     description = '編集 API のテスト'
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'jedit.EditTests'
+}
+
+task astTests(type: JavaExec) {
+    group = 'verification'
+    description = '構文のクラスのテスト'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'jedit.AstTests'
 }
 
 task resolveTests(type: JavaExec) {
@@ -97,7 +104,7 @@ task mergeTests(type: JavaExec) {
 }
 
 check {
-    dependsOn editTests, resolveTests, mergeTests
+    dependsOn editTests, astTests, resolveTests, mergeTests
 }
 
 // ------------------------------------------------------------ コマンドラインのツール

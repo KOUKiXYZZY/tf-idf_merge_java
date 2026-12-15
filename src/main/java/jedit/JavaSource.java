@@ -47,6 +47,7 @@ public final class JavaSource {
     private final List<Copy> copies = new ArrayList<>();
     private final Map<ParserRuleContext, Set<String>> copiedKeys = new HashMap<>();
     private final Map<ParserRuleContext, Node> nodes = new LinkedHashMap<>();
+    private Ast ast;
     Predicate<String> detached = comment -> false;
     private IntUnaryOperator insertionShift = line -> line;
 
@@ -178,6 +179,29 @@ public final class JavaSource {
     /** 指定した種類で、条件に合うノード。 */
     public List<Node> findAll(Class<? extends ParserRuleContext> kind, Predicate<Node> condition) {
         return node(tree).findAll(kind, condition);
+    }
+
+    /** ファイル全体を、構文のクラス（MethodCall、If など）の木の根として返す。 */
+    public CompilationUnit ast() {
+        return astTree().root();
+    }
+
+    /** 指定した構文のクラス（Expression.class のような親のクラスも可）のものを、ファイル全体から出てくる順に返す。ast().find(kind) と同じ。 */
+    public <T extends AstNode> List<T> find(Class<T> kind) {
+        return ast().find(kind);
+    }
+
+    /** 指定した構文のクラスで、条件に合うもの。 */
+    public <T extends AstNode> List<T> find(Class<T> kind, Predicate<? super T> condition) {
+        return ast().find(kind, condition);
+    }
+
+    /** 構文のクラスの木。最初に呼ばれたときに作る。 */
+    Ast astTree() {
+        if (ast == null) {
+            ast = new Ast(this);
+        }
+        return ast;
     }
 
     /** if 文を条件で選ぶ（else if の if も 1 つとして数える）。 */
@@ -435,6 +459,9 @@ public final class JavaSource {
                 n.apply(rw);
                 changed = true;
             }
+        }
+        if (ast != null) {
+            changed |= ast.apply(rw);
         }
         Map<ParserRuleContext, List<Copy>> byTarget = new LinkedHashMap<>();
         for (Copy c : copies) {

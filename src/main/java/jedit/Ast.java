@@ -1,0 +1,87 @@
+package jedit;
+
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+
+import org.antlr.v4.runtime.ParserRuleContext;
+import org.antlr.v4.runtime.tree.ParseTree;
+
+/**
+ * JavaSource 1 つ分の、構文のクラスの木。構文木を前順で 1 回たどって AstNode をすべて作り、親子をつなぐ。
+ * 文法のノードから、そこを指す AstNode を引くのにも使う。
+ */
+final class Ast {
+    private final JavaSource source;
+    private final CompilationUnit root;
+    private final Map<ParserRuleContext, AstNode> byContext = new IdentityHashMap<>();
+    /** すべての AstNode（前順）。 */
+    private final List<AstNode> all = new ArrayList<>();
+
+    Ast(JavaSource source) {
+        this.source = source;
+        this.root = new CompilationUnit(source, source.tree());
+        byContext.put(root.context, root);
+        all.add(root);
+        visit(root.context, root);
+    }
+
+    /** context の子孫をたどる。AstNode になるノードは parent の子にし、その中身はそのノードの子にする。 */
+    private void visit(ParserRuleContext context, AstNode parent) {
+        if (context.children == null) {
+            return;
+        }
+        for (ParseTree child : context.children) {
+            if (!(child instanceof ParserRuleContext)) {
+                continue;
+            }
+            ParserRuleContext c = (ParserRuleContext) child;
+            AstNode node = create(c);
+            if (node == null) {
+                visit(c, parent);
+            } else {
+                node.parent = parent;
+                parent.children.add(node);
+                byContext.put(c, node);
+                all.add(node);
+                visit(c, node);
+            }
+        }
+    }
+
+    /** このノードを指すクラスを、種類ごとの決め方で順に試し、最初に決まったものを返す。どれでもなければ null。 */
+    private AstNode create(ParserRuleContext context) {
+        return AstExpressions.create(source, context);
+    }
+
+    /** ファイル全体。 */
+    CompilationUnit root() {
+        return root;
+    }
+
+    /** ちょうどこのノードを指す AstNode。なければ null。 */
+    AstNode at(ParserRuleContext context) {
+        return byContext.get(context);
+    }
+
+    /** このノード自身か、これを含むいちばん内側の AstNode。 */
+    AstNode enclosing(ParserRuleContext context) {
+        for (ParserRuleContext p = context; p != null; p = p.getParent()) {
+            AstNode node = byContext.get(p);
+            if (node != null) {
+                return node;
+            }
+        }
+        return null;
+    }
+
+    /** すべての AstNode が持つ編集を rw に流す。どれかが流したら true。 */
+    boolean apply(Rewriter rw) {
+        boolean changed = false;
+        for (AstNode node : all) {
+            changed |= node.apply(rw);
+        }
+        return changed;
+    }
+}
