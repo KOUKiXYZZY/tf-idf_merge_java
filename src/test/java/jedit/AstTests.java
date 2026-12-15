@@ -915,6 +915,20 @@ public final class AstTests {
                 s -> unwrap(call(s, "wrap")));
         edit("replaceWith: statement stays a statement (increment)", S("wrap(i++);"), S("i++;"),
                 s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: for update stays a statement expression", S("for (;; wrap(i++)) { }"), S("for (;; i++) { }"),
+                s -> unwrap(call(s, "wrap")));
+        edit("replaceWith: none in a for condition", S("for (; wrap(a);) { }"), S("for (; a;) { }"),
+                s -> unwrap(call(s, "wrap")));
+        {
+            JavaSource s = JavaSource.parse(S("for (;; wrap(i)) { }"));
+            throwsEx("replaceWith: a name cannot be a for update", UnsupportedOperationException.class,
+                    () -> unwrap(call(s, "wrap")));
+        }
+        {
+            JavaSource s = JavaSource.parse(S("for (wrap(i);;) { }"));
+            throwsEx("replaceWith: a name cannot be a for init", UnsupportedOperationException.class,
+                    () -> unwrap(call(s, "wrap")));
+        }
         edit("replaceWith: nested calls, outer wins", S("y = wrap(wrap(a));"), S("y = wrap(a);"),
                 s -> s.find(MethodCall.class, c -> c.name().equals("wrap")).forEach(c -> unwrap(c)));
         edit("replaceWith: edits inside are dropped", S("y = wrap(foo(1));"), S("y = foo(1);"), s -> {

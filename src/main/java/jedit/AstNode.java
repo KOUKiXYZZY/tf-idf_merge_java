@@ -106,16 +106,33 @@ public abstract class AstNode {
     /**
      * この構文の記述を other の元の記述で置き換える。this を返す。
      * 式を式で置き換えて意味が変わりうるとき（演算子の項など）は、other の記述をかっこで囲む。
-     * 文そのものである式（{@code foo();} の {@code foo()}）は、文にできる式（呼び出し、new、代入、++ / --）でしか置き換えられない。
+     * 文そのものである式（{@code foo();} の {@code foo()}）と for の初期化・更新の式は、
+     * 文にできる式（呼び出し、new、代入、++ / --）でしか置き換えられない。
      * それ以外は UnsupportedOperationException。
      */
     public AstNode replaceWith(AstNode other) {
-        if (this instanceof Expression && ((Expression) this).statement() != null && !canBeStatement(other)) {
-            throw new UnsupportedOperationException(
-                    other.getClass().getSimpleName() + " cannot be written as a statement: " + other.text());
+        if (inStatementPosition() && !canBeStatement(other)) {
+            throw unsupported("replaceWith", "with " + other.getClass().getSimpleName() + " (not a statement): " + other.text());
         }
         String code = other.text();
         return replace(needsParentheses(other) ? "(" + code + ")" : code);
+    }
+
+    /**
+     * 文の書ける所にある式か: 文そのもの（{@code foo();} の {@code foo()}）か、for の初期化・更新の並びの要素
+     * （{@code for (a(); ; i++)} の {@code a()} と {@code i++}。Java ではここも文にできる式しか書けない）。
+     */
+    private boolean inStatementPosition() {
+        if (!(this instanceof Expression)) {
+            return false;
+        }
+        if (((Expression) this).statement() != null) {
+            return true;
+        }
+        ParserRuleContext list = context.getParent();
+        return list instanceof JavaParser.ExpressionListContext
+                && (list.getParent() instanceof JavaParser.ForInitContext
+                || list.getParent() instanceof JavaParser.ForControlContext);
     }
 
     /** 式だけで文にできる種類か（呼び出し、new、代入、++ / --）。 */
