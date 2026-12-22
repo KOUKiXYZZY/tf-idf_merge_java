@@ -4,6 +4,76 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
 
+import jedit.ast.Annotation;
+import jedit.ast.AstNode;
+import jedit.ast.CompilationUnit;
+import jedit.ast.ImportDecl;
+import jedit.ast.PackageDecl;
+import jedit.ast.Parameter;
+import jedit.ast.Type;
+import jedit.ast.TypeParameter;
+import jedit.ast.Variable;
+import jedit.ast.decl.AnnotationDecl;
+import jedit.ast.decl.AnnotationMember;
+import jedit.ast.decl.ClassDecl;
+import jedit.ast.decl.ConstructorDecl;
+import jedit.ast.decl.Decl;
+import jedit.ast.decl.EnumConstant;
+import jedit.ast.decl.EnumDecl;
+import jedit.ast.decl.FieldDecl;
+import jedit.ast.decl.Initializer;
+import jedit.ast.decl.InterfaceDecl;
+import jedit.ast.decl.MethodDecl;
+import jedit.ast.decl.RecordDecl;
+import jedit.ast.decl.TypeDecl;
+import jedit.ast.expr.ArrayAccess;
+import jedit.ast.expr.ArrayCreation;
+import jedit.ast.expr.ArrayInitializer;
+import jedit.ast.expr.Assignment;
+import jedit.ast.expr.Binary;
+import jedit.ast.expr.Cast;
+import jedit.ast.expr.ClassLiteral;
+import jedit.ast.expr.Conditional;
+import jedit.ast.expr.ConstructorCall;
+import jedit.ast.expr.Expression;
+import jedit.ast.expr.FieldAccess;
+import jedit.ast.expr.InstanceOf;
+import jedit.ast.expr.Lambda;
+import jedit.ast.expr.Literal;
+import jedit.ast.expr.MatchPattern;
+import jedit.ast.expr.MethodCall;
+import jedit.ast.expr.MethodReference;
+import jedit.ast.expr.Name;
+import jedit.ast.expr.ObjectCreation;
+import jedit.ast.expr.Parenthesized;
+import jedit.ast.expr.Super;
+import jedit.ast.expr.SwitchExpression;
+import jedit.ast.expr.This;
+import jedit.ast.expr.Unary;
+import jedit.ast.stmt.Assert;
+import jedit.ast.stmt.Block;
+import jedit.ast.stmt.Break;
+import jedit.ast.stmt.CatchClause;
+import jedit.ast.stmt.Continue;
+import jedit.ast.stmt.DoWhile;
+import jedit.ast.stmt.Empty;
+import jedit.ast.stmt.ExpressionStatement;
+import jedit.ast.stmt.For;
+import jedit.ast.stmt.ForEach;
+import jedit.ast.stmt.If;
+import jedit.ast.stmt.Labeled;
+import jedit.ast.stmt.LocalTypeStatement;
+import jedit.ast.stmt.LocalVariable;
+import jedit.ast.stmt.Resource;
+import jedit.ast.stmt.Return;
+import jedit.ast.stmt.Statement;
+import jedit.ast.stmt.Switch;
+import jedit.ast.stmt.SwitchCase;
+import jedit.ast.stmt.Synchronized;
+import jedit.ast.stmt.Throw;
+import jedit.ast.stmt.Try;
+import jedit.ast.stmt.While;
+import jedit.ast.stmt.Yield;
 import jedit.parser.JavaParser;
 
 /** 構文のクラス（AstNode とその子）のテスト。依存なしの main。期待する文字列との完全一致で確かめる。失敗があれば終了コード 1。 */
@@ -1890,7 +1960,8 @@ public final class AstTests {
         org.antlr.v4.runtime.ParserRuleContext ctx = (org.antlr.v4.runtime.ParserRuleContext) tree;
         Class<? extends AstNode> expected = expectedClass(ctx);
         if (expected != null) {
-            AstNode n = s.astTree().at(ctx);
+            AstNode found = s.astTree().enclosing(ctx);
+            AstNode n = found != null && found.node().context() == ctx ? found : null; // ちょうど ctx を指すものだけ
             if (!expected.isInstance(n)) {
                 problems.add("gap: " + ctx.getClass().getSimpleName() + " at line " + ctx.getStart().getLine()
                         + " is " + kind(n) + ", not " + expected.getSimpleName());
@@ -1938,9 +2009,9 @@ public final class AstTests {
             if (c.parent() != n) {
                 problems.add("parent: " + kind(c) + " at line " + c.line() + " under " + kind(n));
             }
-            int start = c.context.getStart().getTokenIndex();
-            int stop = c.context.getStop().getTokenIndex();
-            if (start < n.context.getStart().getTokenIndex() || stop > n.context.getStop().getTokenIndex()) {
+            int start = c.node().context().getStart().getTokenIndex();
+            int stop = c.node().context().getStop().getTokenIndex();
+            if (start < n.node().context().getStart().getTokenIndex() || stop > n.node().context().getStop().getTokenIndex()) {
                 problems.add("range: " + kind(c) + " at line " + c.line() + " is outside " + kind(n));
             }
             if (start <= previousStop) {

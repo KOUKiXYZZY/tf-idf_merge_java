@@ -8,6 +8,7 @@ import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.tree.ParseTree;
 
+import jedit.ast.AstNode;
 import jedit.parser.JavaLexer;
 import jedit.parser.JavaParser;
 
@@ -294,11 +295,11 @@ public final class Node {
     }
 
     /**
-     * 差し込むコードの 2 行目以降を、このノードの行のインデントに合わせる。
+     * 内部用。差し込むコードの 2 行目以降を、このノードの行のインデントに合わせる。
      * 最後の行がすでにそのインデント以上に字下げされているなら（text() で取った記述を加工して戻すとき）、足さない。
-     * 宣言の前への挿入（Decl.insertBefore）も同じ書式にするため、パッケージ内から呼べる。
+     * 宣言の前への挿入（Decl.insertBefore）も同じ書式にするため、Node の外からも呼べる。
      */
-    String fit(String code, String indent) {
+    public String fit(String code, String indent) {
         String[] lines = Compat.strip(code).split("\\R", -1);
         // 最後の行で見分ける: 途中の行は、行頭に置かれたコメントなどで当てにならない
         boolean absolute = !indent.isEmpty() && lines.length > 1

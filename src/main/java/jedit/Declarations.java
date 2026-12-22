@@ -9,8 +9,8 @@ import org.antlr.v4.runtime.Token;
 import jedit.parser.JavaLexer;
 import jedit.parser.JavaParser;
 
-/** メンバーの宣言（メソッド、コンストラクタ、フィールド）に共通の処理。 */
-final class Declarations {
+/** 内部用。メンバーの宣言（メソッド、コンストラクタ、フィールド）に共通の処理。 */
+public final class Declarations {
     private Declarations() {
     }
 
@@ -31,15 +31,15 @@ final class Declarations {
     }
 
     /**
-     * 修飾子を含む宣言の全体 declaration を、直前の Javadoc ごと削除する（remove と同じ消し方）。
+     * 内部用。修飾子を含む宣言の全体 declaration を、直前の Javadoc ごと削除する（remove と同じ消し方）。
      * whole で広げずに、渡されたノードをそのまま宣言の全体として扱う（ローカルの型など、whole では外側まで広がるもの向け）。
      */
-    static void removeRange(JavaSource source, Rewriter rw, ParserRuleContext declaration) {
+    public static void removeRange(JavaSource source, Rewriter rw, ParserRuleContext declaration) {
         rw.delete(removalStart(source, declaration), declaration.getStop().getTokenIndex());
     }
 
-    /** removeRange で消す範囲の最初のトークン。直前に「改行を含む空白」があればそれ、なければ宣言の最初のトークン。 */
-    static int removalStart(JavaSource source, ParserRuleContext declaration) {
+    /** 内部用。removeRange で消す範囲の最初のトークン。直前に「改行を含む空白」があればそれ、なければ宣言の最初のトークン。 */
+    public static int removalStart(JavaSource source, ParserRuleContext declaration) {
         int start = declaration.getStart().getTokenIndex();
         int from = start;
         // 直前の隠しトークンのうち、最初の「改行を含む空白」から後ろを一緒に消す
@@ -140,8 +140,8 @@ final class Declarations {
         return firstTokenOf(from, whole(context));
     }
 
-    /** 修飾子を含む宣言の全体 declaration の範囲の最初のトークン（firstToken と同じ決め方。whole で広げない）。 */
-    static int firstTokenOf(JavaSource from, ParserRuleContext declaration) {
+    /** 内部用。修飾子を含む宣言の全体 declaration の範囲の最初のトークン（firstToken と同じ決め方。whole で広げない）。 */
+    public static int firstTokenOf(JavaSource from, ParserRuleContext declaration) {
         int first = declaration.getStart().getTokenIndex();
         while (true) {
             int j = first - 1;

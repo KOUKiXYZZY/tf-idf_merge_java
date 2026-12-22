@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.antlr.v4.runtime.ParserRuleContext;
 
+import jedit.ast.decl.FieldDecl;
 import jedit.parser.JavaParser;
 
 /** フィールド宣言 1 つ。「int a, b;」のように複数の名前をまとめた宣言も 1 つとして扱う。 */
@@ -109,7 +110,8 @@ public final class FieldEdit {
         return source;
     }
 
-    boolean isRemoved() {
+    /** 内部用。 */
+    public boolean isRemoved() {
         return removed;
     }
 

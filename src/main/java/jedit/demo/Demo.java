@@ -5,10 +5,10 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 
-import jedit.Assignment;
 import jedit.CallEdit;
 import jedit.JavaSource;
 import jedit.MethodEdit;
+import jedit.ast.expr.Assignment;
 
 /** samples/Calc.java を書き換えて、結果を標準出力に出すサンプル。 */
 public final class Demo {

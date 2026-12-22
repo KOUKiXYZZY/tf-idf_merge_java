@@ -3,11 +3,12 @@ package jedit;
 import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.Token;
 
-/** 元のソースの書き方（改行コード、インデント）を調べる。 */
-final class Layout {
+/** 内部用。元のソースの書き方（改行コード、インデント）を調べる。 */
+public final class Layout {
     private final String source;
     private final CommonTokenStream tokens;
-    final String newline;
+    /** 内部用。 */
+    public final String newline;
 
     Layout(String source, CommonTokenStream tokens) {
         this.source = source;
@@ -24,8 +25,8 @@ final class Layout {
         return sb.toString();
     }
 
-    /** トークンがある行の、行頭の空白。 */
-    String lineIndent(Token token) {
+    /** 内部用。トークンがある行の、行頭の空白。 */
+    public String lineIndent(Token token) {
         int lineStart = source.lastIndexOf('\n', token.getStartIndex() - 1) + 1;
         int end = lineStart;
         while (end < source.length() && (source.charAt(end) == ' ' || source.charAt(end) == '\t')) {

@@ -8,15 +8,15 @@ import jedit.parser.JavaLexer;
 import jedit.parser.JavaParser;
 
 /**
- * ブロック（{@code { ... }}）の先頭・末尾への文の挿入。メソッドの本体（MethodEdit）と、
+ * 内部用。ブロック（{@code { ... }}）の先頭・末尾への文の挿入。メソッドの本体（MethodEdit）と、
  * ほかのブロック（Block）で共有する。改行コードとインデントは元のソースに合わせる。
  */
-final class BlockInserts {
+public final class BlockInserts {
     private BlockInserts() {
     }
 
-    /** body の先頭に startStatements を、末尾に endStatements を、書いた順に入れる。 */
-    static void apply(JavaSource source, Rewriter rw, JavaParser.BlockContext body,
+    /** 内部用。body の先頭に startStatements を、末尾に endStatements を、書いた順に入れる。 */
+    public static void apply(JavaSource source, Rewriter rw, JavaParser.BlockContext body,
                       List<String> startStatements, List<String> endStatements) {
         Layout layout = source.layout;
         String nl = layout.newline;

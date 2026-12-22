@@ -25,6 +25,9 @@ import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.tree.ParseTree;
 import org.antlr.v4.runtime.tree.ParseTreeWalker;
 
+import jedit.ast.Ast;
+import jedit.ast.AstNode;
+import jedit.ast.CompilationUnit;
 import jedit.parser.JavaLexer;
 import jedit.parser.JavaParser;
 import jedit.parser.JavaParserBaseListener;
@@ -35,8 +38,10 @@ import jedit.parser.JavaParserBaseListener;
  */
 public final class JavaSource {
     private final String original;
-    final CommonTokenStream tokens;
-    final Layout layout;
+    /** 内部用。 */
+    public final CommonTokenStream tokens;
+    /** 内部用。 */
+    public final Layout layout;
     private final JavaParser.CompilationunitContext tree;
     private final List<MethodEdit> methodEdits = new ArrayList<>();
     private java.util.Map<ParserRuleContext, MethodEdit> methodByContext;
@@ -112,8 +117,8 @@ public final class JavaSource {
         return tree;
     }
 
-    /** このノードを宣言とするメソッドまたはコンストラクタ。なければ null。 */
-    MethodEdit methodAt(ParserRuleContext context) {
+    /** 内部用。このノードを宣言とするメソッドまたはコンストラクタ。なければ null。 */
+    public MethodEdit methodAt(ParserRuleContext context) {
         if (methodByContext == null) {
             methodByContext = new java.util.IdentityHashMap<>();
             for (MethodEdit m : methodEdits) {
@@ -123,8 +128,8 @@ public final class JavaSource {
         return methodByContext.get(context);
     }
 
-    /** このノードそのものが表すメソッド呼び出しまたは new による生成。なければ null。 */
-    CallEdit callAt(ParserRuleContext context) {
+    /** 内部用。このノードそのものが表すメソッド呼び出しまたは new による生成。なければ null。 */
+    public CallEdit callAt(ParserRuleContext context) {
         if (callByContext == null) {
             callByContext = new java.util.IdentityHashMap<>();
             for (CallEdit c : callEdits) {
@@ -196,8 +201,8 @@ public final class JavaSource {
         return ast().find(kind, condition);
     }
 
-    /** 構文のクラスの木。最初に呼ばれたときに作る。 */
-    Ast astTree() {
+    /** 内部用。構文のクラスの木。最初に呼ばれたときに作る。 */
+    public Ast astTree() {
         if (ast == null) {
             ast = new Ast(this);
         }

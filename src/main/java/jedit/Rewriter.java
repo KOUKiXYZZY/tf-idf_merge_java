@@ -10,13 +10,13 @@ import org.antlr.v4.runtime.CommonTokenStream;
 import org.antlr.v4.runtime.Token;
 
 /**
- * トークン列への挿入・置換・削除を記録し、まとめて文字列にする。
+ * 内部用。トークン列への挿入・置換・削除を記録し、まとめて文字列にする。
  *
  * ANTLR の TokenStreamRewriter と同じ考え方だが、結果が操作の登録順に左右されない:
  * 置換（削除）の範囲に含まれる別の操作は、どちらを先に登録しても捨てられる。
  * 範囲が部分的に重なる置換だけがエラーになる。
  */
-final class Rewriter {
+public final class Rewriter {
     @lombok.Value
     private static class Replace {
         int from;
@@ -33,7 +33,8 @@ final class Rewriter {
         this.tokens = tokens;
     }
 
-    void insertBefore(int index, String text) {
+    /** 内部用。 */
+    public void insertBefore(int index, String text) {
         before.computeIfAbsent(index, k -> new ArrayList<>()).add(text);
     }
 
@@ -49,7 +50,8 @@ final class Rewriter {
         insertAfter(token.getTokenIndex(), text);
     }
 
-    void replace(int from, int to, String text) {
+    /** 内部用。 */
+    public void replace(int from, int to, String text) {
         replaces.add(new Replace(from, to, text));
     }
 
@@ -61,7 +63,8 @@ final class Rewriter {
         replace(token.getTokenIndex(), token.getTokenIndex(), text);
     }
 
-    void delete(int from, int to) {
+    /** 内部用。 */
+    public void delete(int from, int to) {
         replace(from, to, "");
     }
 

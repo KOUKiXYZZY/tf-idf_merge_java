@@ -5,6 +5,7 @@ import java.util.List;
 import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
 
+import jedit.ast.expr.Expression;
 import jedit.parser.JavaParser;
 
 /** メソッド呼び出し、または new による生成 1 か所への編集。 */

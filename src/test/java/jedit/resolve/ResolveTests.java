@@ -7,13 +7,13 @@ import java.util.List;
 import java.util.Objects;
 
 import jedit.CallEdit;
-import jedit.Expression;
 import jedit.JavaSource;
-import jedit.MethodCall;
-import jedit.MethodDecl;
 import jedit.MethodEdit;
-import jedit.Name;
-import jedit.ObjectCreation;
+import jedit.ast.decl.MethodDecl;
+import jedit.ast.expr.Expression;
+import jedit.ast.expr.MethodCall;
+import jedit.ast.expr.Name;
+import jedit.ast.expr.ObjectCreation;
 import jedit.symbols.SymbolDb;
 
 /** 型の解決のテスト。一時フォルダにソースとシンボル表を作って解く。依存ライブラリなしの main。 */

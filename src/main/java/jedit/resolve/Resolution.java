@@ -8,13 +8,13 @@ import java.util.Map;
 import org.antlr.v4.runtime.ParserRuleContext;
 
 import jedit.CallEdit;
-import jedit.ConstructorCall;
-import jedit.ConstructorDecl;
-import jedit.Expression;
-import jedit.MethodCall;
-import jedit.MethodDecl;
 import jedit.MethodEdit;
-import jedit.ObjectCreation;
+import jedit.ast.decl.ConstructorDecl;
+import jedit.ast.decl.MethodDecl;
+import jedit.ast.expr.ConstructorCall;
+import jedit.ast.expr.Expression;
+import jedit.ast.expr.MethodCall;
+import jedit.ast.expr.ObjectCreation;
 
 /**
  * ソース 1 ファイルを解いた結果。型は java.util.List<java.lang.String> のような文字列で返す。

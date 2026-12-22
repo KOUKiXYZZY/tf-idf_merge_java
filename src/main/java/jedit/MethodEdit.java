@@ -7,6 +7,7 @@ import org.antlr.v4.runtime.ParserRuleContext;
 import org.antlr.v4.runtime.Token;
 import org.antlr.v4.runtime.tree.ParseTree;
 
+import jedit.ast.decl.Decl;
 import jedit.parser.JavaParser;
 
 /** メソッド宣言、またはコンストラクタ宣言 1 つへの編集。 */
@@ -268,7 +269,8 @@ public final class MethodEdit {
         return nameToken;
     }
 
-    boolean isRemoved() {
+    /** 内部用。 */
+    public boolean isRemoved() {
         return removed;
     }
 
