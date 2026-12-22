@@ -91,6 +91,23 @@ cls.enclosingClass();                               // もう 1 つ外側のク�
 見つけたものを `MethodCall` や `If` のようなクラスで読み、そのクラスから書き換える。
 文法の型（`JavaParser.XxxContext`）を知らなくても、構文の名前で探して部品を取り出せる。
 
+クラスは種類ごとのパッケージに分かれている。前からある編集 API は `jedit` のままで、import は変わらない。
+
+| パッケージ | 中身 |
+|---|---|
+| `jedit` | `JavaSource`、`Node`、`CallEdit`、`MethodEdit`、`FieldEdit` など、前からある編集 API |
+| `jedit.ast` | `AstNode`、`CompilationUnit`、`PackageDecl`、`ImportDecl`、`Type`、`TypeParameter`、`Annotation`、`Parameter`、`Variable` |
+| `jedit.ast.expr` | 式（`Expression` とその子、`MatchPattern`） |
+| `jedit.ast.stmt` | 文（`Statement` とその子、`CatchClause`、`Resource`、`SwitchCase`） |
+| `jedit.ast.decl` | 宣言（`Decl`、`TypeDecl` とその子、`EnumConstant`、`AnnotationMember`） |
+
+```java
+import jedit.JavaSource;
+import jedit.ast.expr.Expression;
+import jedit.ast.expr.MethodCall;
+import jedit.ast.stmt.If;
+```
+
 ```java
 for (MethodCall c : src.find(MethodCall.class, x -> x.name().equals("wrap"))) {
     Expression r = c.receiver();                  // a.a.wrap(x) なら a.a。なければ null
@@ -115,15 +132,18 @@ String result = src.text();
 - `find` は出てくる順に返す。同じ位置から始まるものは外側が先（`a.b().c()` なら `c` の呼び出しが先、`b` の呼び出しが後）。
 - 同じ構文には、常に同じオブジェクトを返す。読み取りは、部品があればそのクラス、なければ null。並びは `List`（なければ空）。
 
-| 分類 | クラス |
-|---|---|
-| 式（`Expression`） | `MethodCall`、`ConstructorCall`、`ObjectCreation`、`ArrayCreation`、`ArrayInitializer`、`Name`、`FieldAccess`、`This`、`Super`、`Literal`、`ClassLiteral`、`Parenthesized`、`ArrayAccess`、`Unary`、`Binary`、`Assignment`、`InstanceOf`、`Conditional`、`Cast`、`Lambda`、`MethodReference`、`SwitchExpression`。部品は `MatchPattern` |
-| 文（`Statement`） | `Block`、`LocalVariable`、`LocalTypeStatement`、`ExpressionStatement`、`If`、`For`、`ForEach`、`While`、`DoWhile`、`Try`、`Switch`、`Synchronized`、`Return`、`Throw`、`Yield`、`Break`、`Continue`、`Assert`、`Labeled`、`Empty`。部品は `CatchClause`、`Resource`、`SwitchCase` |
-| 宣言（`Decl`） | 型の宣言（`TypeDecl`）の `ClassDecl`、`InterfaceDecl`、`EnumDecl`、`RecordDecl`、`AnnotationDecl`。メンバーの `MethodDecl`、`ConstructorDecl`、`FieldDecl`、`Initializer`、`EnumConstant`、`AnnotationMember` |
-| そのほか | `CompilationUnit`、`PackageDecl`、`ImportDecl`、`Type`、`TypeParameter`、`Annotation`、`Parameter`、`Variable` |
+| 分類 | パッケージ | クラス |
+|---|---|---|
+| 式（`Expression`） | `jedit.ast.expr` | `MethodCall`、`ConstructorCall`、`ObjectCreation`、`ArrayCreation`、`ArrayInitializer`、`Name`、`FieldAccess`、`This`、`Super`、`Literal`、`ClassLiteral`、`Parenthesized`、`ArrayAccess`、`Unary`、`Binary`、`Assignment`、`InstanceOf`、`Conditional`、`Cast`、`Lambda`、`MethodReference`、`SwitchExpression`。部品は `MatchPattern` |
+| 文（`Statement`） | `jedit.ast.stmt` | `Block`、`LocalVariable`、`LocalTypeStatement`、`ExpressionStatement`、`If`、`For`、`ForEach`、`While`、`DoWhile`、`Try`、`Switch`、`Synchronized`、`Return`、`Throw`、`Yield`、`Break`、`Continue`、`Assert`、`Labeled`、`Empty`。部品は `CatchClause`、`Resource`、`SwitchCase` |
+| 宣言（`Decl`） | `jedit.ast.decl` | 型の宣言（`TypeDecl`）の `ClassDecl`、`InterfaceDecl`、`EnumDecl`、`RecordDecl`、`AnnotationDecl`。メンバーの `MethodDecl`、`ConstructorDecl`、`FieldDecl`、`Initializer`、`EnumConstant`、`AnnotationMember` |
+| そのほか | `jedit.ast` | `AstNode`、`CompilationUnit`、`PackageDecl`、`ImportDecl`、`Type`、`TypeParameter`、`Annotation`、`Parameter`、`Variable` |
 
 クラスごとの読み取りのメソッドと、文法のどのノードを指すかは、設計メモ
 [docs/superpowers/specs/2026-12-15-ast-classes-design.md](docs/superpowers/specs/2026-12-15-ast-classes-design.md) の「クラスの一覧」にある。
+
+補完には、説明が「内部用。」で始まるメソッドやクラスも出てくる（`AstExpressions`、`JavaSource.astTree()` など）。
+パッケージをまたいでライブラリの中で使うために公開しているもので、利用者が呼ぶものではない。
 
 **書き換える**（記録だけして、`src.text()` でまとめて適用する。今までと同じ）:
 
@@ -427,6 +447,10 @@ java -cp "build/libs/jedit-1.0.jar;lib/*" jedit.demo.TryFiles C:\path\to\project
 
 - `grammar/` — grammars-v4 の Java 文法（無変更）
 - `src/main/java/jedit/` — 編集 API（書き換え、ノード、コピー）。`parser/JavaParserBase.java` は文法が要求する基底クラス
+- `src/main/java/jedit/ast/` — 構文のクラスの土台（`AstNode`）と、ファイルの先頭・型・アノテーションなど共通の部品
+  - `ast/expr/` — 式
+  - `ast/stmt/` — 文
+  - `ast/decl/` — 宣言
 - `src/generated/java/jedit/parser/` — ANTLR が生成したパーサ（生成済み）
 - `src/main/java/jedit/symbols/` — シンボル表（SQLite）。JDK と jar は javac の宣言読み取り API、ソースは ANTLR で読む
 - `src/main/java/jedit/resolve/` — 式の型と呼び出し先の解決
