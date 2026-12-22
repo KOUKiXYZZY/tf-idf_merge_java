@@ -7,7 +7,7 @@ import org.antlr.v4.runtime.Token;
 public final class Layout {
     private final String source;
     private final CommonTokenStream tokens;
-    /** 内部用。 */
+    /** 内部用。元のソースの改行コード（\r\n が 1 つでもあれば \r\n、なければ \n）。 */
     public final String newline;
 
     Layout(String source, CommonTokenStream tokens) {

@@ -17,7 +17,7 @@ public final class BlockInserts {
 
     /** 内部用。body の先頭に startStatements を、末尾に endStatements を、書いた順に入れる。 */
     public static void apply(JavaSource source, Rewriter rw, JavaParser.BlockContext body,
-                      List<String> startStatements, List<String> endStatements) {
+                             List<String> startStatements, List<String> endStatements) {
         Layout layout = source.layout;
         String nl = layout.newline;
         int lbrace = body.getStart().getTokenIndex();

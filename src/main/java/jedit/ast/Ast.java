@@ -25,7 +25,7 @@ public final class Ast {
     /** すべての AstNode（前順）。 */
     private final List<AstNode> all = new ArrayList<>();
 
-    /** 内部用。 */
+    /** 内部用。source の構文木をたどって、構文のクラスの木を作る。 */
     public Ast(JavaSource source) {
         this.source = source;
         this.root = new CompilationUnit(source, source.tree());

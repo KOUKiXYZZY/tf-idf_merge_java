@@ -17,7 +17,7 @@ import jedit.parser.JavaParser;
  * 後の形では型だけのノードがないので、type() は null（typeName() で名前は取れる）。
  */
 public final class MatchPattern extends AstNode {
-    /** 内部用。 */
+    /** 内部用。作るのは AstParts だけ（型かパターンかをそこで決めるため、ほかのクラスと違って public）。 */
     public MatchPattern(JavaSource source, ParserRuleContext context) {
         super(source, context);
     }

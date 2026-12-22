@@ -33,7 +33,7 @@ public final class Rewriter {
         this.tokens = tokens;
     }
 
-    /** 内部用。 */
+    /** 内部用。index 番目のトークンの前に text を入れる。 */
     public void insertBefore(int index, String text) {
         before.computeIfAbsent(index, k -> new ArrayList<>()).add(text);
     }
@@ -50,7 +50,7 @@ public final class Rewriter {
         insertAfter(token.getTokenIndex(), text);
     }
 
-    /** 内部用。 */
+    /** 内部用。from 番目から to 番目まで（to を含む）のトークンを text に置き換える。 */
     public void replace(int from, int to, String text) {
         replaces.add(new Replace(from, to, text));
     }
@@ -63,7 +63,7 @@ public final class Rewriter {
         replace(token.getTokenIndex(), token.getTokenIndex(), text);
     }
 
-    /** 内部用。 */
+    /** 内部用。from 番目から to 番目まで（to を含む）のトークンを消す。 */
     public void delete(int from, int to) {
         replace(from, to, "");
     }

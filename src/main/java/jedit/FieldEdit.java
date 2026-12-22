@@ -110,7 +110,7 @@ public final class FieldEdit {
         return source;
     }
 
-    /** 内部用。 */
+    /** 内部用。remove() で消すと記録されたか。 */
     public boolean isRemoved() {
         return removed;
     }

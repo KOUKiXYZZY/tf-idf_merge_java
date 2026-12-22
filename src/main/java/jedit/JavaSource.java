@@ -38,9 +38,9 @@ import jedit.parser.JavaParserBaseListener;
  */
 public final class JavaSource {
     private final String original;
-    /** 内部用。 */
+    /** 内部用。ソース全体のトークン列（空白とコメントのトークンを含む）。 */
     public final CommonTokenStream tokens;
-    /** 内部用。 */
+    /** 内部用。元のソースの改行コードとインデントの調べ役。 */
     public final Layout layout;
     private final JavaParser.CompilationunitContext tree;
     private final List<MethodEdit> methodEdits = new ArrayList<>();

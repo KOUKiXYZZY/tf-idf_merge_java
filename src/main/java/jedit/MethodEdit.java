@@ -269,7 +269,7 @@ public final class MethodEdit {
         return nameToken;
     }
 
-    /** 内部用。 */
+    /** 内部用。remove() で消すと記録されたか。 */
     public boolean isRemoved() {
         return removed;
     }
