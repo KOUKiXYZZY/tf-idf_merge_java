@@ -111,7 +111,7 @@ public final class AstTests {
         System.exit(failed == 0 ? 0 : 1);
     }
 
-    // ---------------------------------------------------------------- 土台（探す、たどる、共通の書き換え）
+    // 土台（探す、たどる、共通の書き換え）
 
     private static void basics() {
         JavaSource s = JavaSource.parse(S("obj.bar(2, y);\n        foo();\n        a.b().c();"));
@@ -144,7 +144,7 @@ public final class AstTests {
         throwsEx("insertAfter: not for a name", UnsupportedOperationException.class, () -> x.insertAfter("y"));
     }
 
-    // ---------------------------------------------------------------- 名前、リテラル、this、super、かっこ
+    // 名前、リテラル、this、super、かっこ
 
     private static void names() {
         JavaSource s = group(Name.class, E("foo"), "foo");
@@ -179,7 +179,7 @@ public final class AstTests {
         read("n.kind()", expected, () -> n.kind());
     }
 
-    // ---------------------------------------------------------------- フィールド、配列、呼び出し
+    // フィールド、配列、呼び出し
 
     private static void calls() {
         FieldAccess f1 = first(FieldAccess.class, E("a.b.c"), "a.b.c");
@@ -262,7 +262,7 @@ public final class AstTests {
         read("n.arguments()", "1", () -> c5.arguments());
     }
 
-    // ---------------------------------------------------------------- new、配列の初期値、クラスリテラル
+    // new、配列の初期値、クラスリテラル
 
     private static void creations() {
         {
@@ -329,7 +329,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- 演算子、instanceof、条件、キャスト
+    // 演算子、instanceof、条件、キャスト
 
     private static void operators() {
         {
@@ -441,7 +441,7 @@ public final class AstTests {
         read("n.operator()", expected, () -> n.operator());
     }
 
-    // ---------------------------------------------------------------- ラムダ式、メソッド参照、呼び出しの型引数
+    // ラムダ式、メソッド参照、呼び出しの型引数
 
     private static void lambdas() {
         {
@@ -509,7 +509,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- 型、型引数の宣言
+    // 型、型引数の宣言
 
     private static void types() {
         {
@@ -589,7 +589,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- アノテーション、仮引数
+    // アノテーション、仮引数
 
     private static void annotationsAndParameters() {
         {
@@ -655,7 +655,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- ブロック、ローカル変数、式の文、if
+    // ブロック、ローカル変数、式の文、if
 
     private static void statements() {
         {
@@ -738,7 +738,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- for、拡張 for、while、do
+    // for、拡張 for、while、do
 
     private static void loops() {
         {
@@ -793,7 +793,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- try、synchronized
+    // try、synchronized
 
     private static void tries() {
         {
@@ -828,7 +828,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- switch（文と式）
+    // switch（文と式）
 
     private static void switches() {
         {
@@ -914,7 +914,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- return、throw、break、continue、assert、ラベル、空の文
+    // return、throw、break、continue、assert、ラベル、空の文
 
     private static void jumps() {
         {
@@ -963,7 +963,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- 式と文の書き換え
+    // 式と文の書き換え
 
     private static void rewrites() {
         edit("replaceWith: receiver goes too", S("x = obj.wrap(a);"), S("x = a;"),
@@ -1209,7 +1209,7 @@ public final class AstTests {
         c.replaceWith(c.arguments().get(0));
     }
 
-    // ---------------------------------------------------------------- 宣言と、ファイルの先頭
+    // 宣言と、ファイルの先頭
 
     private static void declarations() {
         {
@@ -1396,7 +1396,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- 宣言まわりの書き換え
+    // 宣言まわりの書き換え
 
     private static void declarationRewrites() {
         // remove
@@ -1689,7 +1689,7 @@ public final class AstTests {
                 s -> s.find(ConstructorDecl.class).get(0).body().insertAtStart("x();"));
     }
 
-    // ---------------------------------------------------------------- 変わった形のファイル
+    // 変わった形のファイル
 
     private static void unusualFiles() {
         {
@@ -1721,7 +1721,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- すべての構文と、抜けとつじつま
+    // すべての構文と、抜けとつじつま
 
     /** 抽象でない構文のクラスすべて（65 個）。 */
     private static final List<Class<? extends AstNode>> CONCRETE_CLASSES = java.util.Arrays.asList(
@@ -1829,7 +1829,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- 既存の API との行き来
+    // 既存の API との行き来
 
     private static void bridges() {
         {
@@ -2037,7 +2037,7 @@ public final class AstTests {
         }
     }
 
-    // ---------------------------------------------------------------- 道具
+    // 道具
 
     /** 文 1 つをメソッドの本体に入れたソース。 */
     private static String S(String statement) {

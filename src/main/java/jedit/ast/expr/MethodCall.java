@@ -20,7 +20,6 @@ public final class MethodCall extends Expression {
         super(source, context);
     }
 
-    /** メソッドの名前。 */
     public String name() {
         return AstExpressions.name(AstExpressions.invocation(context)).getText();
     }
@@ -30,7 +29,6 @@ public final class MethodCall extends Expression {
         return part(AstExpressions.scope(context), Expression.class);
     }
 
-    /** 実引数を順に。 */
     public List<Expression> arguments() {
         return arguments(this, context);
     }

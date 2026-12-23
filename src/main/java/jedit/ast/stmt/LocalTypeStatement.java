@@ -17,7 +17,6 @@ public final class LocalTypeStatement extends Statement {
         super(source, context);
     }
 
-    /** 宣言された型。 */
     public TypeDecl declaration() {
         return part(((JavaParser.BlockStatementContext) context).localTypeDeclaration(), TypeDecl.class);
     }

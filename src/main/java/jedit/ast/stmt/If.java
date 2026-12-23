@@ -11,12 +11,10 @@ public final class If extends Statement {
         super(source, context);
     }
 
-    /** 条件の式。 */
     public Expression condition() {
         return part(statementContext().expression(0), Expression.class);
     }
 
-    /** 条件が成り立つときの文。 */
     public Statement thenBranch() {
         return part(statementContext().statement(0), Statement.class);
     }

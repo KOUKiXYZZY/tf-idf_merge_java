@@ -20,7 +20,6 @@ public final class EnumDecl extends TypeDecl {
         return AstDeclarations.typesAfter(this, declarationNode(), JavaParser.IMPLEMENTS);
     }
 
-    /** 定数を順に。 */
     public List<EnumConstant> constants() {
         JavaParser.EnumConstantsContext constants = enumDeclaration().enumConstants();
         return constants == null ? new ArrayList<>() : parts(constants.enumConstant(), EnumConstant.class);

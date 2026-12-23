@@ -16,7 +16,6 @@ public final class ArrayAccess extends Expression {
         return part(((JavaParser.SquareBracketExpressionContext) context).expression(0), Expression.class);
     }
 
-    /** 添字の式。 */
     public Expression index() {
         return part(((JavaParser.SquareBracketExpressionContext) context).expression(1), Expression.class);
     }

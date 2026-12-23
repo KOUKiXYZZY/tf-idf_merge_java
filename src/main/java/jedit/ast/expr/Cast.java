@@ -24,7 +24,6 @@ public final class Cast extends Expression {
         return parts(cast().typeType(), Type.class);
     }
 
-    /** キャストする式。 */
     public Expression expression() {
         return part(cast().expression(), Expression.class);
     }

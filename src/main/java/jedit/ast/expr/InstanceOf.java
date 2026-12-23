@@ -15,7 +15,6 @@ public final class InstanceOf extends Expression {
         super(source, context);
     }
 
-    /** 調べる式。 */
     public Expression expression() {
         return part(instanceOf().expression(), Expression.class);
     }

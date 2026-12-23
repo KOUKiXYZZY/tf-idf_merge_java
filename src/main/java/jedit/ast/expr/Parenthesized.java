@@ -11,7 +11,6 @@ public final class Parenthesized extends Expression {
         super(source, context);
     }
 
-    /** かっこの中の式。 */
     public Expression inner() {
         return part(((JavaParser.PrimaryExpressionContext) context).primary().expression(), Expression.class);
     }

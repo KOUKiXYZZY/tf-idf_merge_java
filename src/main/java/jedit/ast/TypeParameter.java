@@ -14,7 +14,6 @@ public final class TypeParameter extends AstNode {
         super(source, context);
     }
 
-    /** 型引数の名前。 */
     public String name() {
         return ((JavaParser.TypeParameterContext) context).identifier().getText();
     }

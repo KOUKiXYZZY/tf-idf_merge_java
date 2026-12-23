@@ -36,7 +36,7 @@ public final class EditTests {
         System.exit(failed == 0 ? 0 : 1);
     }
 
-    // ---------------------------------------------------------------- 往復
+    // 往復
 
     private static void roundTrip() throws Exception {
         String crlf = "package p;\r\n\r\n/** doc */\r\npublic class A {\r\n\tint x;   // tab と CRLF\r\n\r\n"
@@ -67,7 +67,7 @@ public final class EditTests {
                 () -> JavaSource.parse("class A { void f( }"));
     }
 
-    // ---------------------------------------------------------------- 実引数
+    // 実引数
 
     private static void arguments() {
         call("remove first", "f(a, b, c)", "f(b, c)", s -> s.calls("f").get(0).removeArgument(0));
@@ -144,7 +144,7 @@ public final class EditTests {
                 String.valueOf(one.calls("f").get(0) == one.calls().get(0)));
     }
 
-    // ---------------------------------------------------------------- 宣言の名前と仮引数
+    // 宣言の名前と仮引数
 
     private static void methodSignatures() {
         String src = "class A {\n"
@@ -202,7 +202,7 @@ public final class EditTests {
                 () -> JavaSource.parse("class Foo { Foo() {} }").constructors("Foo").get(0).rename("Bar"));
     }
 
-    // ---------------------------------------------------------------- 本体
+    // 本体
 
     private static void bodies() {
         String src = "class A {\n"
@@ -278,7 +278,7 @@ public final class EditTests {
                 String.valueOf(JavaSource.parse("interface I { void f(); }").methods("f").get(0).hasBody()));
     }
 
-    // ---------------------------------------------------------------- 削除
+    // 削除
 
     private static void removal() {
         String src = "class A {\n"
@@ -312,7 +312,7 @@ public final class EditTests {
                 });
     }
 
-    // ---------------------------------------------------------------- 検証
+    // 検証
 
     private static void validation() {
         JavaSource bad = JavaSource.parse("class A { void f(int a) {} }");
@@ -325,7 +325,7 @@ public final class EditTests {
         eq("valid edit result", "class A { void f(int b, int a) {} }", good.text());
     }
 
-    // ---------------------------------------------------------------- 道具
+    // 道具
 
     private static String wrap(String expression) {
         return "class A { void t() { " + expression + "; } }";
@@ -347,7 +347,7 @@ public final class EditTests {
         eq(name, after, actual);
     }
 
-    // ---------------------------------------------------------------- フィールド
+    // フィールド
 
     private static void fields() {
         String src = "class A {\n    int x; // keep\n    private static final int MAX = 1, MIN = 0;\n\n    void m() {\n        int local;\n    }\n}\n";
@@ -365,7 +365,7 @@ public final class EditTests {
                 x -> x.fields("MAX").get(0).remove());
     }
 
-    // ---------------------------------------------------------------- コピー
+    // コピー
 
     private static void copying() {
         String old = "import java.util.List;\n"
@@ -651,7 +651,7 @@ public final class EditTests {
         eq(name, expected, actual);
     }
 
-    // ---------------------------------------------------------------- ノード
+    // ノード
 
     private static Node stmt(JavaSource s, String start) {
         return s.findAll(JavaParser.BlockStatementContext.class, n -> n.text().startsWith(start)).get(0);
@@ -795,7 +795,7 @@ public final class EditTests {
         });
     }
 
-    // ---------------------------------------------------------------- if / while / for の絞り込み
+    // if / while / for の絞り込み
 
     private static void queries() {
         String src = "class A {\n"
@@ -914,7 +914,7 @@ public final class EditTests {
                 "class A {\n    void f() { a(); c(); }\n}\n", x -> x.ifs().remove());
     }
 
-    // ---------------------------------------------------------------- 宣言の範囲
+    // 宣言の範囲
 
     private static void declarations() {
         String src = "class A {\n    // far\n\n    // mark\n    /** doc */\n    @Deprecated\n    int calc(int a) {\n        return a;\n    }\n\n"

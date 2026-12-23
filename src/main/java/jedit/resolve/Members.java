@@ -79,7 +79,7 @@ final class Members {
         return db;
     }
 
-    // ---------------------------------------------------------------- 型引数
+    // 型引数
 
     List<String> typeParams(String fqn) {
         TypeInfo info = db.type(fqn);
@@ -131,7 +131,7 @@ final class Members {
         return map;
     }
 
-    // ---------------------------------------------------------------- 継承
+    // 継承
 
     private boolean isInterface(TypeInfo info) {
         return info.kind().equals("INTERFACE") || info.kind().equals("ANNOTATION");
@@ -308,7 +308,7 @@ final class Members {
         return null;
     }
 
-    // ---------------------------------------------------------------- メンバーを探す
+    // メンバーを探す
 
     private boolean privateVisible(String owner) {
         TypeInfo info = db.type(owner);

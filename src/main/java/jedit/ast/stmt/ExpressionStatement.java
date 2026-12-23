@@ -11,7 +11,6 @@ public final class ExpressionStatement extends Statement {
         super(source, context);
     }
 
-    /** 文になっている式。 */
     public Expression expression() {
         return part(statementContext().statementExpression, Expression.class);
     }

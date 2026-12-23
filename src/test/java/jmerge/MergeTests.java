@@ -152,7 +152,7 @@ public final class MergeTests {
         return "class A {\n" + Compat.indent(body, 4) + "}\n";
     }
 
-    // ---------------------------------------------------------------- 組にする
+    // 組にする
 
     private static void pairing() {
         MemberDiff d = diff(LEFT, RIGHT);
@@ -192,7 +192,7 @@ public final class MergeTests {
                 anon.pairs().stream().map(p -> p.key() + " " + p.status()).collect(Collectors.joining(", ")));
     }
 
-    // ---------------------------------------------------------------- 差分
+    // 差分
 
     private static void diffs() {
         MemberDiff d = diff(LEFT, RIGHT);
@@ -209,7 +209,7 @@ public final class MergeTests {
                 tabs.pairs().get(0).unifiedDiff());
     }
 
-    // ---------------------------------------------------------------- 禁止領域の読み取り
+    // 禁止領域の読み取り
 
     private static void regions() {
         MemberDiff d = diff(LEFT, RIGHT);
@@ -250,7 +250,7 @@ public final class MergeTests {
         eq("a member with marker text in a string can be dropped", "false", String.valueOf(str.result().contains("String s")));
     }
 
-    // ---------------------------------------------------------------- マージ
+    // マージ
 
     private static void merging() {
         MemberDiff none = diff(LEFT, RIGHT);
@@ -306,7 +306,7 @@ public final class MergeTests {
                 () -> diff("class A {\n    class In {\n        void f() {}\n    }\n}\n", "class A {\n}\n").pairs().get(0).takeLeft());
     }
 
-    // ---------------------------------------------------------------- 禁止領域: left のものは必ず残る。right のものは持ち込まない
+    // 禁止領域: left のものは必ず残る。right のものは持ち込まない
 
     /** left を採用した結果と、その説明。 */
     private static String taken(String left, String right) {
@@ -406,7 +406,7 @@ public final class MergeTests {
         eq("drop: a member inside a right region, the markers stay", cls("// MOD開始 <9>\n// MOD終了 <9>\n\nvoid g() {}\n"), wrapped.result());
     }
 
-    // ---------------------------------------------------------------- left を採用したメンバーに付けるコメント
+    // left を採用したメンバーに付けるコメント
 
     private static String commented(String left, String right, String comment) {
         MemberDiff d = diff(cls(left), cls(right));
@@ -478,7 +478,7 @@ public final class MergeTests {
         throwsEx("an unclosed block comment", IllegalArgumentException.class, () -> diff(cls(left), cls(right)).pairs().get(0).comment("/* open"));
     }
 
-    // ---------------------------------------------------------------- right を残したメンバーに付けるコメント
+    // right を残したメンバーに付けるコメント
 
     private static void rightComments() {
         String left = "int f() {\n    return 1;\n}\n";
@@ -536,7 +536,7 @@ public final class MergeTests {
         throwsEx("the comment is checked", IllegalArgumentException.class, () -> bad.pairs().get(0).takeRightBeforeComment("/* open"));
     }
 
-    // ---------------------------------------------------------------- 手動マージの調査
+    // 手動マージの調査
 
     private static void review() {
         String left = cls("void m() {\n    alpha(1);\n    keep1();\n    beta(leftValue, value);\n    keep2();\n    gammaLeft(config, timeout);\n    keep3();\n}\n");
@@ -579,7 +579,7 @@ public final class MergeTests {
         eq("idf formula", String.valueOf(Math.log((1 + 2) / (1 + 2.0)) + 1), String.valueOf(sim.idf("alpha")));
     }
 
-    // ---------------------------------------------------------------- フォルダーをまとめて調べる
+    // フォルダーをまとめて調べる
 
     private static void folder() {
         try {
@@ -649,7 +649,7 @@ public final class MergeTests {
         Compat.writeString(p, text);
     }
 
-    // ---------------------------------------------------------------- 道具
+    // 道具
 
     private static void eq(String name, String expected, String actual) {
         if (expected.equals(actual)) {

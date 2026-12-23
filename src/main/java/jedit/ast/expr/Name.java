@@ -11,7 +11,6 @@ public final class Name extends Expression {
         super(source, context);
     }
 
-    /** 名前。 */
     public String name() {
         return ((JavaParser.PrimaryExpressionContext) context).primary().identifier().getText();
     }

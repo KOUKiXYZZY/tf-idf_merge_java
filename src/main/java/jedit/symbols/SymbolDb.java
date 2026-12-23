@@ -112,7 +112,7 @@ public final class SymbolDb implements AutoCloseable {
         }
     }
 
-    // ---------------------------------------------------------------- 作成
+    // 作成
 
     /** 動かしている JDK の全モジュールの宣言を入れる。同じ版が入っていれば何もしない。 */
     public void indexJdk() {
@@ -138,7 +138,7 @@ public final class SymbolDb implements AutoCloseable {
         SourceIndexer.indexPaths(this, paths);
     }
 
-    // ---------------------------------------------------------------- 検索
+    // 検索
 
     /** 完全修飾名で型を引く。なければ null。 */
     public TypeInfo type(String fqn) {
@@ -278,7 +278,7 @@ public final class SymbolDb implements AutoCloseable {
         return map;
     }
 
-    // ---------------------------------------------------------------- 書き込み（パッケージ内部）
+    // 書き込み（パッケージ内部）
 
     private PreparedStatement insertType;
     private PreparedStatement insertRelation;

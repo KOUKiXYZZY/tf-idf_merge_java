@@ -25,7 +25,6 @@ public final class FieldDecl extends Decl {
         return part(declarationNode().getRuleContext(JavaParser.TypeTypeContext.class, 0), Type.class);
     }
 
-    /** 宣言される変数を順に。 */
     public List<Variable> variables() {
         ParserRuleContext d = declarationNode();
         if (d instanceof JavaParser.ConstDeclarationContext) {

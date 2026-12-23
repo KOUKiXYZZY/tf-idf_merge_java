@@ -238,7 +238,7 @@ final class Overloads {
         return variable && i >= k - 1 ? component(c.erasedParams().get(k - 1)) : c.erasedParams().get(i);
     }
 
-    // ---------------------------------------------------------------- 型引数の当てはめ
+    // 型引数の当てはめ
 
     /** メソッドの型変数ごとの制約。 */
     private static final class Bounds {

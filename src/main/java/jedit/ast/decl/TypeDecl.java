@@ -18,7 +18,6 @@ public abstract class TypeDecl extends Decl {
         super(source, context);
     }
 
-    /** 型の名前。 */
     public String name() {
         return declarationNode().getRuleContext(JavaParser.IdentifierContext.class, 0).getText();
     }

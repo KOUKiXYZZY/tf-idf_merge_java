@@ -185,7 +185,7 @@ final class SourceIndexer {
         }
     }
 
-    // ---------------------------------------------------------------- パース木からの取り出し
+    // パース木からの取り出し
 
     private static void extract(JavaParser.CompilationunitContext tree, RawFile raw) {
         for (JavaParser.TypeDeclarationContext td : tree.typeDeclaration()) {
@@ -438,7 +438,7 @@ final class SourceIndexer {
                 SourceShapes.typeParameters(typeParams), mods, true, c.getStart().getLine());
     }
 
-    // ---------------------------------------------------------------- シンボル表への書き込み
+    // シンボル表への書き込み
 
     private static boolean isInterfaceLike(Decl d) {
         return d.kind.equals("INTERFACE") || d.kind.equals("ANNOTATION");

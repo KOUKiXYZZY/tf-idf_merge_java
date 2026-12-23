@@ -13,12 +13,10 @@ public final class AnnotationMember extends Decl {
         super(source, context);
     }
 
-    /** 要素の名前。 */
     public String name() {
         return methodRest().identifier().getText();
     }
 
-    /** 要素の型。 */
     public Type type() {
         return part(rest().typeType(), Type.class);
     }

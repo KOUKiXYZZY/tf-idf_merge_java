@@ -15,7 +15,6 @@ public final class CatchClause extends AstNode {
         super(source, context);
     }
 
-    /** 受け取る変数の名前。 */
     public String parameterName() {
         return clause().identifier().getText();
     }
@@ -25,7 +24,6 @@ public final class CatchClause extends AstNode {
         return parts(clause().catchType().qualifiedName(), Type.class);
     }
 
-    /** 本体。 */
     public Block body() {
         return part(clause().block(), Block.class);
     }

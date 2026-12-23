@@ -47,7 +47,6 @@ public final class For extends Statement {
         return parts(update.expression(), Expression.class);
     }
 
-    /** 繰り返す文。 */
     public Statement body() {
         return part(statementContext().statement(0), Statement.class);
     }

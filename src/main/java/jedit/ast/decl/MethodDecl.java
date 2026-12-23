@@ -21,7 +21,6 @@ public final class MethodDecl extends Decl {
         super(source, context);
     }
 
-    /** メソッドの名前。 */
     public String name() {
         return declarationNode().getRuleContext(JavaParser.IdentifierContext.class, 0).getText();
     }

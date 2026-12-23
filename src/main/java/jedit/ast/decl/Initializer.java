@@ -12,7 +12,6 @@ public final class Initializer extends Decl {
         super(source, context);
     }
 
-    /** 本体。 */
     public Block body() {
         return part(((JavaParser.ClassBodyDeclarationContext) context).block(), Block.class);
     }

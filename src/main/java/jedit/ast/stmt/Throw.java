@@ -11,7 +11,6 @@ public final class Throw extends Statement {
         super(source, context);
     }
 
-    /** throw の後ろの式。 */
     public Expression value() {
         return part(statementContext().expression(0), Expression.class);
     }

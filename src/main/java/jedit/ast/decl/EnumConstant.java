@@ -17,7 +17,6 @@ public final class EnumConstant extends AstNode {
         super(source, context);
     }
 
-    /** 定数の名前。 */
     public String name() {
         return constant().identifier().getText();
     }

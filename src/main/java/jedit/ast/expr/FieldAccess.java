@@ -15,7 +15,6 @@ public final class FieldAccess extends Expression {
         return part(AstExpressions.scope(context), Expression.class);
     }
 
-    /** フィールドの名前。 */
     public String name() {
         return AstExpressions.name(AstExpressions.invocation(context)).getText();
     }

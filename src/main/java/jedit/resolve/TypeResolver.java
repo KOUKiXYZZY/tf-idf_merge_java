@@ -104,7 +104,7 @@ public final class TypeResolver {
             pop();
         }
 
-        // ------------------------------------------------------------ 有効範囲
+        // 有効範囲
 
         void push(Frame f) {
             frames.add(f);
@@ -178,7 +178,7 @@ public final class TypeResolver {
             top().patternVars.remove(name);
         }
 
-        // ------------------------------------------------------------ 型名
+        // 型名
 
         JavaType resolveType(RawType raw) {
             String name = raw.name();
@@ -220,7 +220,7 @@ public final class TypeResolver {
             return type;
         }
 
-        // ------------------------------------------------------------ 木をたどる
+        // 木をたどる
 
         void walkChildren(ParseTree node) {
             for (int i = 0; i < node.getChildCount(); i++) {
@@ -637,7 +637,7 @@ public final class TypeResolver {
             pop();
         }
 
-        // ------------------------------------------------------------ 名前
+        // 名前
 
         /** クラスの有効範囲 f で見えるフィールドの型。なければ null（見落としがあり得るなら lookupIncomplete）。 */
         JavaType classField(Frame f, String name) {
@@ -770,7 +770,7 @@ public final class TypeResolver {
             return f.supers.isEmpty() ? JavaType.UNKNOWN : f.supers.get(0);
         }
 
-        // ------------------------------------------------------------ 式
+        // 式
 
         JavaType typeOf(JavaParser.ExpressionContext e) {
             JavaType known = result.types.get(e);
@@ -1039,7 +1039,7 @@ public final class TypeResolver {
             return new Lambda(arity);
         }
 
-        // ------------------------------------------------------------ 演算
+        // 演算
 
         /** 数値として扱うときのプリミティブ型（ラッパー型は外す）。数値でなければ null。 */
         String numeric(JavaType type) {
@@ -1143,7 +1143,7 @@ public final class TypeResolver {
                     || t instanceof Lambda);
         }
 
-        // ------------------------------------------------------------ 呼び出し
+        // 呼び出し
 
         List<JavaType> argTypes(JavaParser.ArgumentsContext args) {
             List<JavaType> list = new ArrayList<>();

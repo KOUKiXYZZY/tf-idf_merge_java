@@ -11,12 +11,10 @@ public final class While extends Statement {
         super(source, context);
     }
 
-    /** 条件の式。 */
     public Expression condition() {
         return part(statementContext().expression(0), Expression.class);
     }
 
-    /** 繰り返す文。 */
     public Statement body() {
         return part(statementContext().statement(0), Statement.class);
     }

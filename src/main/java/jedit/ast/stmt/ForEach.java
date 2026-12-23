@@ -13,7 +13,6 @@ public final class ForEach extends Statement {
         super(source, context);
     }
 
-    /** 変数の名前。 */
     public String variableName() {
         return control().variableDeclaratorId().identifier().getText();
     }
@@ -28,7 +27,6 @@ public final class ForEach extends Statement {
         return part(control().expression(), Expression.class);
     }
 
-    /** 繰り返す文。 */
     public Statement body() {
         return part(statementContext().statement(0), Statement.class);
     }

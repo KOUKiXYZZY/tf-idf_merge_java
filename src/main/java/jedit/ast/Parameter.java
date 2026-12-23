@@ -18,7 +18,6 @@ public final class Parameter extends AstNode {
         super(source, context);
     }
 
-    /** 引数の名前。 */
     public String name() {
         if (context instanceof JavaParser.FormalParameterContext) {
             return ((JavaParser.FormalParameterContext) context).variableDeclaratorId().identifier().getText();

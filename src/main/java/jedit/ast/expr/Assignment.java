@@ -11,7 +11,6 @@ public final class Assignment extends Expression {
         super(source, context);
     }
 
-    /** 代入先の式。 */
     public Expression target() {
         return part(((JavaParser.BinaryOperatorExpressionContext) context).expression(0), Expression.class);
     }
@@ -21,7 +20,6 @@ public final class Assignment extends Expression {
         return Binary.operator(context);
     }
 
-    /** 代入する値の式。 */
     public Expression value() {
         return part(((JavaParser.BinaryOperatorExpressionContext) context).expression(1), Expression.class);
     }

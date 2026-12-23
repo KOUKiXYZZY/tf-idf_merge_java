@@ -13,7 +13,6 @@ public final class Binary extends Expression {
         super(source, context);
     }
 
-    /** 左の式。 */
     public Expression left() {
         return part(((JavaParser.BinaryOperatorExpressionContext) context).expression(0), Expression.class);
     }
@@ -23,7 +22,6 @@ public final class Binary extends Expression {
         return operator(context);
     }
 
-    /** 右の式。 */
     public Expression right() {
         return part(((JavaParser.BinaryOperatorExpressionContext) context).expression(1), Expression.class);
     }

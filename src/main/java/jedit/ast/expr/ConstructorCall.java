@@ -26,7 +26,6 @@ public final class ConstructorCall extends Expression {
         return invocation instanceof JavaParser.SuperSuffixContext || invocation.getToken(JavaParser.SUPER, 0) != null;
     }
 
-    /** 実引数を順に。 */
     public List<Expression> arguments() {
         return MethodCall.arguments(this, context);
     }

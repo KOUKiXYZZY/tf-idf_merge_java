@@ -16,7 +16,6 @@ public final class Synchronized extends Statement {
         return part(statementContext().expression(0), Expression.class);
     }
 
-    /** 本体。 */
     public Block body() {
         return part(statementContext().block(), Block.class);
     }

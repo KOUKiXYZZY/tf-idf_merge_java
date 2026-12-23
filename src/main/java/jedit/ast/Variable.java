@@ -16,7 +16,6 @@ public final class Variable extends AstNode {
         super(source, context);
     }
 
-    /** 変数の名前。 */
     public String name() {
         if (context instanceof JavaParser.VariableDeclaratorContext) {
             return ((JavaParser.VariableDeclaratorContext) context).variableDeclaratorId().identifier().getText();

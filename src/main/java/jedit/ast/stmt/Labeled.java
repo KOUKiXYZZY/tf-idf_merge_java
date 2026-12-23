@@ -10,12 +10,10 @@ public final class Labeled extends Statement {
         super(source, context);
     }
 
-    /** ラベルの名前。 */
     public String label() {
         return statementContext().identifierLabel.getText();
     }
 
-    /** ラベルの付いた文。 */
     public Statement statement() {
         return part(statementContext().statement(0), Statement.class);
     }

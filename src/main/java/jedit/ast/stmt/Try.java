@@ -23,7 +23,6 @@ public final class Try extends Statement {
         return parts(spec.resources().resource(), Resource.class);
     }
 
-    /** try の本体。 */
     public Block block() {
         return part(statementContext().block(), Block.class);
     }

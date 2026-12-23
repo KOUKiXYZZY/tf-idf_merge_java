@@ -11,7 +11,6 @@ public final class Assert extends Statement {
         super(source, context);
     }
 
-    /** 確かめる条件の式。 */
     public Expression condition() {
         return part(statementContext().expression(0), Expression.class);
     }

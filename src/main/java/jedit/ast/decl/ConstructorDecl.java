@@ -43,7 +43,6 @@ public final class ConstructorDecl extends Decl {
         return AstDeclarations.thrown(this, declarationNode().getRuleContext(JavaParser.QualifiedNameListContext.class, 0));
     }
 
-    /** 本体。 */
     public Block body() {
         return part(declarationNode().getRuleContext(JavaParser.BlockContext.class, 0), Block.class);
     }

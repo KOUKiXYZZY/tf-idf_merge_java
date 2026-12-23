@@ -16,7 +16,6 @@ public final class Lambda extends Expression {
         super(source, context);
     }
 
-    /** 引数を順に。 */
     public List<Parameter> parameters() {
         JavaParser.LambdaParametersContext p = lambda().lambdaParameters();
         List<ParserRuleContext> parameters = new ArrayList<>(p.identifier());

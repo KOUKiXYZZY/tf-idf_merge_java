@@ -19,7 +19,6 @@ public final class Unary extends Expression {
         return ((JavaParser.UnaryOperatorExpressionContext) context).prefix.getText();
     }
 
-    /** 演算の対象の式。 */
     public Expression operand() {
         return part(context.getRuleContext(JavaParser.ExpressionContext.class, 0), Expression.class);
     }

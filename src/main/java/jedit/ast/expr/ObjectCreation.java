@@ -36,7 +36,6 @@ public final class ObjectCreation extends Expression {
         return innerCreator() != null ? null : part(creator().createdName(), Type.class);
     }
 
-    /** 実引数を順に。 */
     public List<Expression> arguments() {
         JavaParser.ExpressionListContext list = classCreatorRest().arguments().expressionList();
         return list == null ? new ArrayList<>() : parts(list.expression(), Expression.class);

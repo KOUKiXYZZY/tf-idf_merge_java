@@ -14,7 +14,6 @@ public final class Literal extends Expression {
         super(source, context);
     }
 
-    /** リテラルの種類。 */
     public Kind kind() {
         JavaParser.LiteralContext literal = ((JavaParser.PrimaryExpressionContext) context).primary().literal();
         if (literal.integerLiteral() != null) {

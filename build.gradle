@@ -12,7 +12,7 @@ plugins {
 group = 'jedit'
 version = '1.0'
 
-// ------------------------------------------------------------ コンパイルの設定
+// コンパイルの設定
 
 java {
     sourceCompatibility = JavaVersion.VERSION_1_8
@@ -38,7 +38,7 @@ sourceSets {
     }
 }
 
-// ------------------------------------------------------------ 依存する jar（すべて lib フォルダーにある）
+// 依存する jar（すべて lib フォルダーにある）
 
 dependencies {
     implementation files('lib/antlr-4.9.3-complete.jar')
@@ -59,14 +59,14 @@ dependencies {
     }
 }
 
-// ------------------------------------------------------------ Java を起動するタスクに共通の設定
+// Java を起動するタスクに共通の設定
 
 tasks.withType(JavaExec).configureEach {
     workingDir = projectDir                    // 相対パスは、このフォルダーから見たものになる
     jvmArgs '-Xss64m', '-Dfile.encoding=UTF-8'
 }
 
-// ------------------------------------------------------------ テスト
+// テスト
 //
 // テストは JUnit ではなく、main メソッドを持つクラス（失敗があれば終了コード 1 で終わる）。
 // gradlew build（または gradlew check）で 4 つとも実行される。1 つだけなら gradlew editTests など。
@@ -107,7 +107,7 @@ check {
     dependsOn editTests, astTests, resolveTests, mergeTests
 }
 
-// ------------------------------------------------------------ コマンドラインのツール
+// コマンドラインのツール
 //
 // 引数は --args="..." で渡す。パスは / で書く。
 //   例: gradlew index --args="symbols.db --jdk --src C:/path/to/src"
@@ -155,7 +155,7 @@ task javacCheck(type: JavaExec) {
     mainClass = 'jedit.resolve.JavacCheck'
 }
 
-// ------------------------------------------------------------ パーサの作り直し
+// パーサの作り直し
 //
 // 文法（grammar/*.g4）を変えたときだけ実行する。結果は src/generated/java/jedit/parser に入る。
 
