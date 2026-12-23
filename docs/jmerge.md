@@ -6,6 +6,25 @@
 
 ## 使い方
 
+クラスは種類ごとのパッケージに分かれている。
+
+| パッケージ | 中身 |
+|---|---|
+| `jmerge` | `Options`（設定） |
+| `jmerge.diff` | 比較とマージ: `MemberDiff`、`MemberPair`、`Kind`、`Status` |
+| `jmerge.region` | マージの禁止領域: `Region`、`RegionKind`、`Marker` |
+| `jmerge.review` | 手動マージの調査: `MergeReview`、`FolderReview`、`MemberReview`、`HunkChoice`、`Choice`、`Similarity` |
+
+```java
+import jedit.JavaSource;
+import jmerge.Options;
+import jmerge.diff.MemberDiff;
+import jmerge.diff.MemberPair;
+```
+
+補完には、説明が「内部用。」で始まるクラスやメンバーも出てくる（`Member`、`Lines`、`Regions`、`Options.context` など）。
+パッケージをまたいでライブラリの中で使うために公開しているもので、利用者が呼ぶものではない。
+
 ```java
 JavaSource left = JavaSource.parse(Paths.get("old/Foo.java"));
 JavaSource right = JavaSource.parse(Paths.get("new/Foo.java"));
@@ -304,7 +323,7 @@ java-diff-utils の本体 jar に入っている差分の方式は Myers 法の 
 
 ## ビルドとテスト
 
-ソースは `jedit` と同じプロジェクトにある（`src/main/java/jmerge`、テストは `src/test/java/jmerge`）。JDK 8 以上でビルドできる。
+ソースは `jedit` と同じプロジェクトにある（`src/main/java/jmerge` と、その下の `diff`、`region`、`review`。テストは `src/test/java/jmerge`）。JDK 8 以上でビルドできる。
 
 ```powershell
 ./gradlew build
@@ -316,18 +335,20 @@ java-diff-utils の本体 jar に入っている差分の方式は Myers 法の 
 直接起動するときのクラスパスは `build/libs/jedit-1.0.jar;lib/*`。
 
 ```powershell
-java -cp "build/libs/jedit-1.0.jar;lib/*" jmerge.FolderReview C:\work\old C:\work\new C:\work\merged
+java -cp "build/libs/jedit-1.0.jar;lib/*" jmerge.review.FolderReview C:\work\old C:\work\new C:\work\merged
 ```
 
 ## 構成
 
-| ファイル | 役割 |
-|---|---|
-| `MemberDiff` | ペアの作成、`result()`、`report()` |
-| `MemberPair` | ペア 1 つ。差分、`takeLeft` / `drop`、コメント |
-| `Member` / `Lines` / `Regions` | メンバーの切り出し、行の差分、マーカーの読み取り（内部用） |
-| `Region` / `Marker` / `RegionKind` | 禁止領域とマーカー |
-| `MergeReview` / `MemberReview` / `HunkChoice` / `Choice` | 手動マージの調査 |
-| `FolderReview` | フォルダーをまとめて調べる（`review` の本体） |
-| `Similarity` | TF-IDF |
-| `Options` / `Status` / `Kind` | 設定と列挙 |
+| パッケージ | ファイル | 役割 |
+|---|---|---|
+| `jmerge` | `Options` | 設定 |
+| `jmerge.diff` | `MemberDiff` | ペアの作成、`result()`、`report()` |
+| | `MemberPair` | ペア 1 つ。差分、`takeLeft` / `drop`、コメント |
+| | `Status` / `Kind` | ペアの状態とメンバーの種類（列挙） |
+| | `Member` / `Lines` | メンバーの切り出し、行の差分（内部用） |
+| `jmerge.region` | `Region` / `Marker` / `RegionKind` | 禁止領域とマーカー |
+| | `Regions` | マーカーの読み取り（内部用） |
+| `jmerge.review` | `MergeReview` / `MemberReview` / `HunkChoice` / `Choice` | 手動マージの調査 |
+| | `FolderReview` | フォルダーをまとめて調べる（`review` の本体） |
+| | `Similarity` | TF-IDF |

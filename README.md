@@ -380,7 +380,8 @@ m.removeDeclaration();          // 宣言の範囲ちょうどを消す
 
 ## メソッド単位の比較とマージ
 
-パッケージ `jmerge` にある。使い方は [docs/jmerge.md](docs/jmerge.md)。
+パッケージ `jmerge` と、その下の `diff`（比較とマージ）、`region`（禁止領域）、`review`（手動マージの調査）にある。
+使い方は [docs/jmerge.md](docs/jmerge.md)。
 
 ## ビルドと実行
 
@@ -457,5 +458,8 @@ java -cp "build/libs/jedit-1.0.jar;lib/*" jedit.demo.TryFiles C:\path\to\project
 - `src/test/java/jedit/EditTests.java`、`src/test/java/jedit/resolve/ResolveTests.java` — テスト。`JavacCheck.java` は javac の結果との比較
 - `src/test/java/jedit/AstTests.java`、`src/test/resources/ast/AllSyntax.java` — 構文のクラスのテストと、すべての構文を含むソース（コンパイルはしない）
 - `src/main/java/jmerge/`、`src/test/java/jmerge/MergeTests.java` — メソッド単位の比較とマージ（[docs/jmerge.md](docs/jmerge.md)）
+  - `jmerge/diff/` — 比較とマージ
+  - `jmerge/region/` — マージの禁止領域
+  - `jmerge/review/` — 手動マージの調査と類似度
 - `lib/` — ANTLR、sqlite-jdbc、slf4j、java-diff-utils、Lombok（コンパイル用）
 - `samples/`、`src/main/java/jedit/demo/` — サンプル
