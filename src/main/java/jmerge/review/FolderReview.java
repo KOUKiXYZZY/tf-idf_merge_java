@@ -117,11 +117,12 @@ public final class FolderReview {
             counts.put(c, 0);
         }
         for (FileReview f : files) {
-            if (f.review() != null) {
-                for (MemberReview m : f.review().members()) {
-                    for (HunkChoice h : m.hunks()) {
-                        counts.merge(h.choice(), 1, Integer::sum);
-                    }
+            if (f.review() == null) {
+                continue;
+            }
+            for (MemberReview m : f.review().members()) {
+                for (HunkChoice h : m.hunks()) {
+                    counts.merge(h.choice(), 1, Integer::sum);
                 }
             }
         }

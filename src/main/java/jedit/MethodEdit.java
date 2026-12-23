@@ -49,21 +49,22 @@ public final class MethodEdit {
 
         List<String> types = new ArrayList<>();
         for (ParserRuleContext p : params) {
-            if (p instanceof JavaParser.FormalParameterContext) {
-                JavaParser.FormalParameterContext f = (JavaParser.FormalParameterContext) p;
-                StringBuilder type = new StringBuilder(f.typeType().getText());
-                for (ParseTree child : f.children) {
-                    if (child.getText().equals("...")) {
-                        type.append("...");
-                    }
-                }
-                for (ParseTree child : f.variableDeclaratorId().children) {
-                    if (child.getText().equals("[")) {
-                        type.append("[]");
-                    }
-                }
-                types.add(type.toString());
+            if (!(p instanceof JavaParser.FormalParameterContext)) {
+                continue;
             }
+            JavaParser.FormalParameterContext f = (JavaParser.FormalParameterContext) p;
+            StringBuilder type = new StringBuilder(f.typeType().getText());
+            for (ParseTree child : f.children) {
+                if (child.getText().equals("...")) {
+                    type.append("...");
+                }
+            }
+            for (ParseTree child : f.variableDeclaratorId().children) {
+                if (child.getText().equals("[")) {
+                    type.append("[]");
+                }
+            }
+            types.add(type.toString());
         }
         this.parameterKey = String.join(",", types);
     }

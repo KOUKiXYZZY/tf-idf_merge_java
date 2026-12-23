@@ -92,22 +92,23 @@ public final class IndexTool {
         for (TypeRelation r : db.relations(fqn)) {
             OUT.println("  " + r.relation() + " " + r.parentType());
         }
-        if (hash >= 0) {
-            String member = spec.substring(hash + 1);
-            FieldInfo f = db.field(fqn, member);
-            if (f != null) {
-                OUT.println("  " + f.kind() + " " + f.type() + " " + f.name() + (f.isStatic() ? " static" : ""));
-            }
-            List<MethodInfo> methods = new ArrayList<>(db.methods(fqn, member));
-            if (member.equals(type.simpleName())) {
-                methods.addAll(db.constructors(fqn));
-            }
-            for (MethodInfo m : methods) {
-                OUT.println("  " + m.kind() + " " + (m.typeParams().isEmpty() ? "" : "<" + String.join(", ", m.typeParams()) + "> ")
-                        + (m.returnType() == null ? "" : m.returnType() + " ") + m.name()
-                        + "(" + String.join(", ", m.paramTypes()) + ")" + (m.isStatic() ? " static" : "")
-                        + (m.isVarargs() ? " varargs" : ""));
-            }
+        if (hash < 0) {
+            return;
+        }
+        String member = spec.substring(hash + 1);
+        FieldInfo f = db.field(fqn, member);
+        if (f != null) {
+            OUT.println("  " + f.kind() + " " + f.type() + " " + f.name() + (f.isStatic() ? " static" : ""));
+        }
+        List<MethodInfo> methods = new ArrayList<>(db.methods(fqn, member));
+        if (member.equals(type.simpleName())) {
+            methods.addAll(db.constructors(fqn));
+        }
+        for (MethodInfo m : methods) {
+            OUT.println("  " + m.kind() + " " + (m.typeParams().isEmpty() ? "" : "<" + String.join(", ", m.typeParams()) + "> ")
+                    + (m.returnType() == null ? "" : m.returnType() + " ") + m.name()
+                    + "(" + String.join(", ", m.paramTypes()) + ")" + (m.isStatic() ? " static" : "")
+                    + (m.isVarargs() ? " varargs" : ""));
         }
     }
 }

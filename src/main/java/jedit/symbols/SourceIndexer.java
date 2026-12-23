@@ -139,20 +139,22 @@ final class SourceIndexer {
         db.flush();
         // 継承関係を先に全部入れる（親から受け継ぐ入れ子型の名前を、メンバーの型で使えるように）
         for (RawFile raw : raws) {
-            if (raw.context != null) {
-                TypeNames names = new TypeNames(db, raw.context);
-                for (Decl d : raw.types) {
-                    insertRelations(db, d, names);
-                }
+            if (raw.context == null) {
+                continue;
+            }
+            TypeNames names = new TypeNames(db, raw.context);
+            for (Decl d : raw.types) {
+                insertRelations(db, d, names);
             }
         }
         db.flush();
         for (RawFile raw : raws) {
-            if (raw.context != null) {
-                TypeNames names = new TypeNames(db, raw.context);
-                for (Decl d : raw.types) {
-                    insertMembers(db, d, names);
-                }
+            if (raw.context == null) {
+                continue;
+            }
+            TypeNames names = new TypeNames(db, raw.context);
+            for (Decl d : raw.types) {
+                insertMembers(db, d, names);
             }
         }
         for (RawFile raw : raws) {
@@ -315,10 +317,11 @@ final class SourceIndexer {
     }
 
     private static void addAll(List<RawType> target, JavaParser.TypeListContext list) {
-        if (list != null) {
-            for (JavaParser.TypeTypeContext t : list.typeType()) {
-                target.add(RawType.of(t));
-            }
+        if (list == null) {
+            return;
+        }
+        for (JavaParser.TypeTypeContext t : list.typeType()) {
+            target.add(RawType.of(t));
         }
     }
 
@@ -472,13 +475,13 @@ final class SourceIndexer {
         for (TypeParameter p : params) {
             if (p.bounds().isEmpty()) {
                 list.add(p.name());
-            } else {
-                List<String> bounds = new ArrayList<>();
-                for (RawType b : p.bounds()) {
-                    bounds.add(b.resolve(names, enclosing, typeVars));
-                }
-                list.add(p.name() + " extends " + String.join(" & ", bounds));
+                continue;
             }
+            List<String> bounds = new ArrayList<>();
+            for (RawType b : p.bounds()) {
+                bounds.add(b.resolve(names, enclosing, typeVars));
+            }
+            list.add(p.name() + " extends " + String.join(" & ", bounds));
         }
         return list;
     }
@@ -572,40 +575,41 @@ final class SourceIndexer {
             db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", "valueOf", Compat.listOf("java.lang.String"), d.fqn,
                     Compat.listOf(), "public", true, false, false, d.line));
         }
-        if (d.kind.equals("RECORD")) {
-            List<String> componentTypes = new ArrayList<>();
-            for (Parameter c : d.recordComponents) {
-                String type = c.type().resolve(names, d.enclosing, d.typeVars);
-                componentTypes.add(type);
-                db.insertField(d.id, new FieldInfo(d.fqn, "FIELD", c.name(), type, "private", false, true, d.line));
-                boolean declared = d.methods.stream()
-                        .anyMatch(m -> !m.constructor() && m.name().equals(c.name()) && m.params().isEmpty());
-                if (!declared) {
-                    db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", c.name(), Compat.listOf(), type, Compat.listOf(),
-                            "public", false, false, false, d.line));
-                }
+        if (!d.kind.equals("RECORD")) {
+            return;
+        }
+        List<String> componentTypes = new ArrayList<>();
+        for (Parameter c : d.recordComponents) {
+            String type = c.type().resolve(names, d.enclosing, d.typeVars);
+            componentTypes.add(type);
+            db.insertField(d.id, new FieldInfo(d.fqn, "FIELD", c.name(), type, "private", false, true, d.line));
+            boolean declared = d.methods.stream()
+                    .anyMatch(m -> !m.constructor() && m.name().equals(c.name()) && m.params().isEmpty());
+            if (!declared) {
+                db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", c.name(), Compat.listOf(), type, Compat.listOf(),
+                        "public", false, false, false, d.line));
             }
-            // record は equals / hashCode / toString も自分で宣言していることになる
-            String[][] implicit = {{"equals", "java.lang.Object", "boolean"}, {"hashCode", null, "int"},
-                    {"toString", null, "java.lang.String"}};
-            for (String[] m : implicit) {
-                int arity = m[1] == null ? 0 : 1;
-                boolean declared = d.methods.stream()
-                        .anyMatch(x -> !x.constructor() && x.name().equals(m[0]) && x.params().size() == arity);
-                if (!declared) {
-                    db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", m[0],
-                            m[1] == null ? Compat.listOf() : Compat.listOf(m[1]), m[2], Compat.listOf(), "public", false, false,
-                            false, d.line));
-                }
+        }
+        // record は equals / hashCode / toString も自分で宣言していることになる
+        String[][] implicit = {{"equals", "java.lang.Object", "boolean"}, {"hashCode", null, "int"},
+                {"toString", null, "java.lang.String"}};
+        for (String[] m : implicit) {
+            int arity = m[1] == null ? 0 : 1;
+            boolean declared = d.methods.stream()
+                    .anyMatch(x -> !x.constructor() && x.name().equals(m[0]) && x.params().size() == arity);
+            if (!declared) {
+                db.insertMethod(d.id, new MethodInfo(d.fqn, "METHOD", m[0],
+                        m[1] == null ? Compat.listOf() : Compat.listOf(m[1]), m[2], Compat.listOf(), "public", false, false,
+                        false, d.line));
             }
-            boolean canonicalDeclared = d.methods.stream()
-                    .anyMatch(m -> m.constructor() && m.params().size() == d.recordComponents.size());
-            if (!canonicalDeclared) {
-                boolean varargs = !d.recordComponents.isEmpty()
-                        && d.recordComponents.get(d.recordComponents.size() - 1).varargs();
-                db.insertMethod(d.id, new MethodInfo(d.fqn, "CONSTRUCTOR", d.simpleName, componentTypes, null,
-                        Compat.listOf(), SourceShapes.access(d.mods), false, false, varargs, d.line));
-            }
+        }
+        boolean canonicalDeclared = d.methods.stream()
+                .anyMatch(m -> m.constructor() && m.params().size() == d.recordComponents.size());
+        if (!canonicalDeclared) {
+            boolean varargs = !d.recordComponents.isEmpty()
+                    && d.recordComponents.get(d.recordComponents.size() - 1).varargs();
+            db.insertMethod(d.id, new MethodInfo(d.fqn, "CONSTRUCTOR", d.simpleName, componentTypes, null,
+                    Compat.listOf(), SourceShapes.access(d.mods), false, false, varargs, d.line));
         }
     }
 

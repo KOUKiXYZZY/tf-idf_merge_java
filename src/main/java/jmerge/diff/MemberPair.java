@@ -181,14 +181,15 @@ public final class MemberPair {
             if (inside.contains(r.startLine()) && inside.contains(r.endLine())) {
                 continue; // メンバーの中にある。left の記述と一緒に入る
             }
-            if (r.startLine() < left.declaration.firstLine() && r.endLine() > left.declaration.lastLine()) {
-                if (!aroundOnRight(r)) {
-                    before.add("// " + r.kind() + "開始 <" + r.id() + ">");
-                    after.add(0, "// " + r.kind() + "終了 <" + r.id() + ">");
-                    list.add("left の " + describe(r) + " のマーカーも結果に入れた");
-                }
-            } else {
+            boolean around = r.startLine() < left.declaration.firstLine() && r.endLine() > left.declaration.lastLine();
+            if (!around) {
                 list.add("left の " + describe(r) + " のマーカーの片方がメンバーの外にあるので、結果に入っていない");
+                continue;
+            }
+            if (!aroundOnRight(r)) {
+                before.add("// " + r.kind() + "開始 <" + r.id() + ">");
+                after.add(0, "// " + r.kind() + "終了 <" + r.id() + ">");
+                list.add("left の " + describe(r) + " のマーカーも結果に入れた");
             }
         }
         newText = right == null ? null : String.join("\n", leftLines);

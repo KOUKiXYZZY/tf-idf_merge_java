@@ -63,29 +63,30 @@ public final class BlockInserts {
             rw.insertBefore(first, sb.toString());
         }
 
-        if (!endStatements.isEmpty()) {
-            Token lastStart = statements.get(statements.size() - 1).getStart();
-            Token lastStop = statements.get(statements.size() - 1).getStop();
-            Token beforeBrace = source.tokens.get(rbrace - 1);
-            boolean braceOnOwnLine = beforeBrace.getType() == JavaLexer.WS
-                    && beforeBrace.getText().indexOf('\n') >= 0;
-            StringBuilder sb = new StringBuilder();
-            if (braceOnOwnLine) {
-                String lead = layout.hiddenBefore(lastStart.getTokenIndex());
-                String indent = lead.indexOf('\n') >= 0
-                        ? lead.substring(lead.lastIndexOf('\n') + 1)
-                        : layout.lineIndent(lastStart);
-                for (String s : endStatements) {
-                    sb.append(nl).append(indent).append(layout.reindent(s, indent));
-                }
-                // 最後の文の行末コメントの後ろ、} の行の直前に入れる
-                rw.insertBefore(rbrace - 1, sb.toString());
-            } else {
-                for (String s : endStatements) {
-                    sb.append(' ').append(Compat.strip(s));
-                }
-                rw.insertAfter(lastStop, sb.toString());
+        if (endStatements.isEmpty()) {
+            return;
+        }
+        Token lastStart = statements.get(statements.size() - 1).getStart();
+        Token lastStop = statements.get(statements.size() - 1).getStop();
+        Token beforeBrace = source.tokens.get(rbrace - 1);
+        boolean braceOnOwnLine = beforeBrace.getType() == JavaLexer.WS
+                && beforeBrace.getText().indexOf('\n') >= 0;
+        StringBuilder sb = new StringBuilder();
+        if (braceOnOwnLine) {
+            String lead = layout.hiddenBefore(lastStart.getTokenIndex());
+            String indent = lead.indexOf('\n') >= 0
+                    ? lead.substring(lead.lastIndexOf('\n') + 1)
+                    : layout.lineIndent(lastStart);
+            for (String s : endStatements) {
+                sb.append(nl).append(indent).append(layout.reindent(s, indent));
             }
+            // 最後の文の行末コメントの後ろ、} の行の直前に入れる
+            rw.insertBefore(rbrace - 1, sb.toString());
+        } else {
+            for (String s : endStatements) {
+                sb.append(' ').append(Compat.strip(s));
+            }
+            rw.insertAfter(lastStop, sb.toString());
         }
     }
 }

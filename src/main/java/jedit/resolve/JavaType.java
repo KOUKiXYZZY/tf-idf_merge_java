@@ -285,10 +285,11 @@ public interface JavaType {
                 pos++;
             }
             String name = s.substring(start, pos);
-            JavaType base;
             if (name.isEmpty()) {
                 return UNKNOWN;
-            } else if (PRIMITIVE_NAMES.contains(name)) {
+            }
+            JavaType base;
+            if (PRIMITIVE_NAMES.contains(name)) {
                 base = new Primitive(name);
             } else if (typeVars.contains(name)) {
                 base = new TypeVar(name);
@@ -299,11 +300,10 @@ public interface JavaType {
                     while (true) {
                         args.add(type());
                         skipSpaces();
-                        if (peek() == ',') {
-                            pos++;
-                        } else {
+                        if (peek() != ',') {
                             break;
                         }
+                        pos++;
                     }
                     if (peek() == '>') {
                         pos++;

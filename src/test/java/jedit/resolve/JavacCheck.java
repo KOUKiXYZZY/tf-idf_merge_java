@@ -131,22 +131,23 @@ public final class JavacCheck {
 
                 private void put(String key, com.sun.source.tree.Tree node) {
                     Element element = treeUtil.getElement(getCurrentPath());
-                    if (element instanceof ExecutableElement
-                            && ((ExecutableElement) element).getEnclosingElement() instanceof TypeElement) {
-                        List<String> params = new ArrayList<>();
-                        boolean broken = hasError(((ExecutableElement) element).getReturnType());
-                        for (VariableElement p : ((ExecutableElement) element).getParameters()) {
-                            params.add(TypePrinter.print(p.asType()));
-                            broken |= hasError(p.asType());
-                        }
-                        TypeMirror type = treeUtil.getTypeMirror(getCurrentPath());
-                        if (broken || type == null || hasError(type)) {
-                            return; // javac 自身が型を解決できていない（jar が足りないなど）。比べられない
-                        }
-                        answers.put(key, new Answer(((TypeElement) ((ExecutableElement) element).getEnclosingElement()).getQualifiedName().toString(),
-                                ((ExecutableElement) element).getSimpleName().toString(), params,
-                                TypePrinter.print(((ExecutableElement) element).getReturnType()), type == null ? null : TypePrinter.print(type)));
+                    if (!(element instanceof ExecutableElement)
+                            || !(((ExecutableElement) element).getEnclosingElement() instanceof TypeElement)) {
+                        return;
                     }
+                    List<String> params = new ArrayList<>();
+                    boolean broken = hasError(((ExecutableElement) element).getReturnType());
+                    for (VariableElement p : ((ExecutableElement) element).getParameters()) {
+                        params.add(TypePrinter.print(p.asType()));
+                        broken |= hasError(p.asType());
+                    }
+                    TypeMirror type = treeUtil.getTypeMirror(getCurrentPath());
+                    if (broken || type == null || hasError(type)) {
+                        return; // javac 自身が型を解決できていない（jar が足りないなど）。比べられない
+                    }
+                    answers.put(key, new Answer(((TypeElement) ((ExecutableElement) element).getEnclosingElement()).getQualifiedName().toString(),
+                            ((ExecutableElement) element).getSimpleName().toString(), params,
+                            TypePrinter.print(((ExecutableElement) element).getReturnType()), type == null ? null : TypePrinter.print(type)));
                 }
             }.scan(unit, null);
         }
@@ -198,13 +199,14 @@ public final class JavacCheck {
                         continue;
                     }
                     String type = r.typeOf(call);
-                    if (type != null && !type.contains("?") && answer.exprType() != null && !target.isConstructor()) {
-                        typeCompared++;
-                        if (!type.equals(answer.exprType())) {
-                            typeMismatch++;
-                            report.add("式の型が違う: " + where + "\n    解決器: " + type + "\n    javac : "
-                                    + answer.exprType());
-                        }
+                    if (type == null || type.contains("?") || answer.exprType() == null || target.isConstructor()) {
+                        continue;
+                    }
+                    typeCompared++;
+                    if (!type.equals(answer.exprType())) {
+                        typeMismatch++;
+                        report.add("式の型が違う: " + where + "\n    解決器: " + type + "\n    javac : "
+                                + answer.exprType());
                     }
                 }
             }
@@ -276,11 +278,12 @@ public final class JavacCheck {
         List<String> parts = new ArrayList<>();
         for (String part : classpath.split(File.pathSeparator)) {
             parts.add(part);
-            if (Files.isDirectory(java.nio.file.Paths.get(part))) {
-                try (java.util.stream.Stream<Path> list = Files.walk(java.nio.file.Paths.get(part))) {
-                    parts.addAll(list.filter(p -> p.toString().endsWith(".jar")).map(Path::toString)
-                            .collect(Collectors.toList()));
-                }
+            if (!Files.isDirectory(java.nio.file.Paths.get(part))) {
+                continue;
+            }
+            try (java.util.stream.Stream<Path> list = Files.walk(java.nio.file.Paths.get(part))) {
+                parts.addAll(list.filter(p -> p.toString().endsWith(".jar")).map(Path::toString)
+                        .collect(Collectors.toList()));
             }
         }
         return String.join(File.pathSeparator, parts);

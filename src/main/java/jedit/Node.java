@@ -61,12 +61,13 @@ public final class Node {
     /** 直接の子のノード。 */
     public List<Node> children() {
         List<Node> result = new ArrayList<>();
-        if (context.children != null) {
-            for (ParseTree child : context.children) {
-                if (child instanceof ParserRuleContext) {
-                    ParserRuleContext p = (ParserRuleContext) child;
-                    result.add(source.node(p));
-                }
+        if (context.children == null) {
+            return result;
+        }
+        for (ParseTree child : context.children) {
+            if (child instanceof ParserRuleContext) {
+                ParserRuleContext p = (ParserRuleContext) child;
+                result.add(source.node(p));
             }
         }
         return result;
@@ -157,16 +158,17 @@ public final class Node {
             return;
         }
         for (ParseTree child : parent.children) {
-            if (child instanceof ParserRuleContext) {
-                ParserRuleContext p = (ParserRuleContext) child;
-                if (kind.isInstance(p)) {
-                    Node node = source.node(p);
-                    if (condition.test(node)) {
-                        result.add(node);
-                    }
-                }
-                collect(p, kind, condition, result);
+            if (!(child instanceof ParserRuleContext)) {
+                continue;
             }
+            ParserRuleContext p = (ParserRuleContext) child;
+            if (kind.isInstance(p)) {
+                Node node = source.node(p);
+                if (condition.test(node)) {
+                    result.add(node);
+                }
+            }
+            collect(p, kind, condition, result);
         }
     }
 
@@ -271,26 +273,27 @@ public final class Node {
         } else if (replacement != null) {
             rw.replace(start, stop, fit(replacement, indent));
         }
-        if (!after.isEmpty()) {
-            if (startsLine) {
-                // 行末のコメントの後ろ、次の行の前に入れる
-                int p = stop + 1;
-                while (source.tokens.get(p).getChannel() != Token.DEFAULT_CHANNEL
-                        && !(source.tokens.get(p).getType() == JavaLexer.WS
-                        && source.tokens.get(p).getText().indexOf('\n') >= 0)) {
-                    p++;
-                }
-                Token t = source.tokens.get(p);
-                if (t.getChannel() != Token.DEFAULT_CHANNEL || t.getType() == Token.EOF) {
-                    for (String code : after) {
-                        rw.insertBefore(p, nl + indent + fit(code, indent));
-                    }
-                    return;
-                }
+        if (after.isEmpty()) {
+            return;
+        }
+        if (startsLine) {
+            // 行末のコメントの後ろ、次の行の前に入れる
+            int p = stop + 1;
+            while (source.tokens.get(p).getChannel() != Token.DEFAULT_CHANNEL
+                    && !(source.tokens.get(p).getType() == JavaLexer.WS
+                    && source.tokens.get(p).getText().indexOf('\n') >= 0)) {
+                p++;
             }
-            for (String code : after) {
-                rw.insertBefore(stop + 1, " " + Compat.strip(code));
+            Token t = source.tokens.get(p);
+            if (t.getChannel() != Token.DEFAULT_CHANNEL || t.getType() == Token.EOF) {
+                for (String code : after) {
+                    rw.insertBefore(p, nl + indent + fit(code, indent));
+                }
+                return;
             }
+        }
+        for (String code : after) {
+            rw.insertBefore(stop + 1, " " + Compat.strip(code));
         }
     }
 

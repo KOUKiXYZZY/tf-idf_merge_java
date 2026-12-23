@@ -41,11 +41,12 @@ public final class Regions {
         JavaLexer lexer = new JavaLexer(CharStreams.fromString(String.join("\n", lines)));
         lexer.removeErrorListeners();
         for (Token t : lexer.getAllTokens()) {
-            if (t.getText().startsWith("//")) {
-                Matcher m = MARKER.matcher(t.getText());
-                if (m.lookingAt()) {
-                    found.put(t.getLine() - 1, m);
-                }
+            if (!t.getText().startsWith("//")) {
+                continue;
+            }
+            Matcher m = MARKER.matcher(t.getText());
+            if (m.lookingAt()) {
+                found.put(t.getLine() - 1, m);
             }
         }
         for (int i = 0; i < lines.size(); i++) {

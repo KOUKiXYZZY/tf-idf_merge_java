@@ -231,13 +231,14 @@ public final class ResolveTests {
         Resolution r = resolver.resolve(src);
         // 既存の API と同じ答えになる
         for (CallEdit c : src.calls()) {
-            if (c.ast() instanceof MethodCall) {
-                MethodCall m = (MethodCall) c.ast();
-                eq("ast target of " + c.text(), String.valueOf(r.target(c)), String.valueOf(r.target(m)));
-                eq("ast type of " + c.text(), String.valueOf(r.typeOf(c)), String.valueOf(r.typeOf((Expression) m)));
-                eq("ast receiver of " + c.text(), String.valueOf(r.receiverType(c)), String.valueOf(r.receiverType(m)));
-                eq("ast reason of " + c.text(), String.valueOf(r.reason(c)), String.valueOf(r.reason(m)));
+            if (!(c.ast() instanceof MethodCall)) {
+                continue;
             }
+            MethodCall m = (MethodCall) c.ast();
+            eq("ast target of " + c.text(), String.valueOf(r.target(c)), String.valueOf(r.target(m)));
+            eq("ast type of " + c.text(), String.valueOf(r.typeOf(c)), String.valueOf(r.typeOf((Expression) m)));
+            eq("ast receiver of " + c.text(), String.valueOf(r.receiverType(c)), String.valueOf(r.receiverType(m)));
+            eq("ast reason of " + c.text(), String.valueOf(r.reason(c)), String.valueOf(r.reason(m)));
         }
         for (CallEdit c : src.creations()) {
             eq("ast target of new " + c.text(), String.valueOf(r.target(c)), String.valueOf(r.target((ObjectCreation) c.ast())));

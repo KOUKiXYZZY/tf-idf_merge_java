@@ -107,19 +107,20 @@ public abstract class Decl extends AstNode {
                         : Compat.strip(code) + " ");
             }
         }
-        if (removedHere) {
-            if (first == 0) {
-                // ファイルの先頭の宣言: removeRange では Javadoc だけが残るので、先頭から消し、直後の空白も消す。
-                // 空白は別の削除にする（次の宣言も消すとき、その範囲と部分的に重ならないように）
-                int stop = context.getStop().getTokenIndex();
-                rw.delete(0, stop);
-                if (source.tokens.get(stop + 1).getType() == JavaLexer.WS) {
-                    rw.delete(stop + 1, stop + 1);
-                }
-            } else {
-                // Declarations.whole は使わない（ローカルの型や @interface の中の型では、外側のメンバーまで広がる）
-                Declarations.removeRange(source, rw, context);
+        if (!removedHere) {
+            return true;
+        }
+        if (first == 0) {
+            // ファイルの先頭の宣言: removeRange では Javadoc だけが残るので、先頭から消し、直後の空白も消す。
+            // 空白は別の削除にする（次の宣言も消すとき、その範囲と部分的に重ならないように）
+            int stop = context.getStop().getTokenIndex();
+            rw.delete(0, stop);
+            if (source.tokens.get(stop + 1).getType() == JavaLexer.WS) {
+                rw.delete(stop + 1, stop + 1);
             }
+        } else {
+            // Declarations.whole は使わない（ローカルの型や @interface の中の型では、外側のメンバーまで広がる）
+            Declarations.removeRange(source, rw, context);
         }
         return true;
     }

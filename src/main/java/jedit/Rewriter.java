@@ -77,15 +77,15 @@ public final class Rewriter {
         Replace last = null;
         for (Replace r : sorted) {
             if (last != null && r.from() <= last.to()) {
-                if (r.to() <= last.to()) {
-                    if (r.from() == last.from() && r.to() == last.to() && !r.text().equals(last.text())) {
-                        throw new IllegalArgumentException("two different replacements for tokens "
-                                + describe(r));
-                    }
-                    continue; // 含まれている
+                if (r.to() > last.to()) {
+                    throw new IllegalArgumentException("overlapping replacements: "
+                            + describe(last) + " and " + describe(r));
                 }
-                throw new IllegalArgumentException("overlapping replacements: "
-                        + describe(last) + " and " + describe(r));
+                if (r.from() == last.from() && r.to() == last.to() && !r.text().equals(last.text())) {
+                    throw new IllegalArgumentException("two different replacements for tokens "
+                            + describe(r));
+                }
+                continue; // 含まれている
             }
             kept.put(r.from(), r);
             last = r;

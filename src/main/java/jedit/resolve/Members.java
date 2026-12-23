@@ -217,12 +217,13 @@ final class Members {
 
     /** type を、祖先 target の型として見た形（型引数つき）。祖先でなければ null。 */
     ClassType asSuper(JavaType type, String target) {
-        if (type instanceof ClassType) {
-            ClassType c = (ClassType) type;
-            for (ClassType ancestor : ancestors(c).types()) {
-                if (ancestor.fqn().equals(target)) {
-                    return ancestor;
-                }
+        if (!(type instanceof ClassType)) {
+            return null;
+        }
+        ClassType c = (ClassType) type;
+        for (ClassType ancestor : ancestors(c).types()) {
+            if (ancestor.fqn().equals(target)) {
+                return ancestor;
             }
         }
         return null;
@@ -295,12 +296,13 @@ final class Members {
 
     /** ラッパー型ならプリミティブ型、そうでなければ null。 */
     static Primitive unbox(JavaType type) {
-        if (type instanceof ClassType) {
-            ClassType c = (ClassType) type;
-            for (Map.Entry<String, String> e : BOXES.entrySet()) {
-                if (e.getValue().equals(c.fqn()) && !e.getKey().equals("void")) {
-                    return new Primitive(e.getKey());
-                }
+        if (!(type instanceof ClassType)) {
+            return null;
+        }
+        ClassType c = (ClassType) type;
+        for (Map.Entry<String, String> e : BOXES.entrySet()) {
+            if (e.getValue().equals(c.fqn()) && !e.getKey().equals("void")) {
+                return new Primitive(e.getKey());
             }
         }
         return null;

@@ -47,13 +47,13 @@ public final class Ast {
             AstNode node = create(c);
             if (node == null) {
                 visit(c, parent);
-            } else {
-                node.parent = parent;
-                parent.children.add(node);
-                byContext.put(c, node);
-                all.add(node);
-                visit(c, node);
+                continue;
             }
+            node.parent = parent;
+            parent.children.add(node);
+            byContext.put(c, node);
+            all.add(node);
+            visit(c, node);
         }
     }
 

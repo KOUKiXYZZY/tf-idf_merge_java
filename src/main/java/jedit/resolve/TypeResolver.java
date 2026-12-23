@@ -381,15 +381,27 @@ public final class TypeResolver {
         }
 
         void addTypes(List<RawType> target, JavaParser.TypeListContext list) {
-            if (list != null) {
-                for (JavaParser.TypeTypeContext t : list.typeType()) {
-                    target.add(RawType.of(t));
-                }
+            if (list == null) {
+                return;
+            }
+            for (JavaParser.TypeTypeContext t : list.typeType()) {
+                target.add(RawType.of(t));
             }
         }
 
         /** ローカルクラス・無名クラスが自分で宣言しているメンバーの名前を集める。 */
         void collectLocalMembers(ParseTree node, Frame f, boolean root) {
+            if (node instanceof JavaParser.BlockContext || node instanceof JavaParser.ExpressionContext
+                    || node instanceof TerminalNode) {
+                return;
+            }
+            if (!root && (node instanceof JavaParser.ClassDeclarationContext
+                    || node instanceof JavaParser.InterfaceDeclarationContext
+                    || node instanceof JavaParser.EnumDeclarationContext
+                    || node instanceof JavaParser.RecordDeclarationContext
+                    || node instanceof JavaParser.AnnotationTypeDeclarationContext)) {
+                return;
+            }
             if (node instanceof JavaParser.MethodDeclarationContext) {
                 JavaParser.MethodDeclarationContext m = (JavaParser.MethodDeclarationContext) node;
                 f.localMethods.add(m.identifier().getText());
@@ -413,15 +425,6 @@ public final class TypeResolver {
             } else if (node instanceof JavaParser.EnumConstantContext) {
                 JavaParser.EnumConstantContext c = (JavaParser.EnumConstantContext) node;
                 f.localFields.add(c.identifier().getText());
-            } else if (node instanceof JavaParser.BlockContext || node instanceof JavaParser.ExpressionContext
-                    || node instanceof TerminalNode) {
-                return;
-            } else if (!root && (node instanceof JavaParser.ClassDeclarationContext
-                    || node instanceof JavaParser.InterfaceDeclarationContext
-                    || node instanceof JavaParser.EnumDeclarationContext
-                    || node instanceof JavaParser.RecordDeclarationContext
-                    || node instanceof JavaParser.AnnotationTypeDeclarationContext)) {
-                return;
             } else {
                 for (int i = 0; i < node.getChildCount(); i++) {
                     collectLocalMembers(node.getChild(i), f, false);
@@ -671,11 +674,12 @@ public final class TypeResolver {
                     lookupIncomplete = false;
                     return type;
                 }
-                if (f.isClass) {
-                    type = classField(f, name);
-                    if (type != null || lookupIncomplete) {
-                        return type;
-                    }
+                if (!f.isClass) {
+                    continue;
+                }
+                type = classField(f, name);
+                if (type != null || lookupIncomplete) {
+                    return type;
                 }
             }
             lookupIncomplete = false;

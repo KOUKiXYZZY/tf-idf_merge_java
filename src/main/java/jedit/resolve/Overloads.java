@@ -212,12 +212,13 @@ final class Overloads {
                     break;
                 }
             }
-            if (beatsAll) {
-                if (best != null) {
-                    return null;
-                }
-                best = a;
+            if (!beatsAll) {
+                continue;
             }
+            if (best != null) {
+                return null;
+            }
+            best = a;
         }
         return best;
     }
@@ -257,32 +258,33 @@ final class Overloads {
     JavaType returnType(Candidate c, List<JavaType> args, List<JavaType> explicit, boolean byVarargs,
                         boolean hasTarget) {
         JavaType result = c.returnType();
-        if (!c.methodVars().isEmpty()) {
-            Map<String, JavaType> solution = new HashMap<>();
-            Map<String, JavaType> firm = new HashMap<>();
-            if (explicit.size() == c.methodVars().size()) {
-                for (int i = 0; i < explicit.size(); i++) {
-                    solution.put(c.methodVars().get(i), explicit.get(i));
-                }
-            } else {
-                Map<String, Bounds> bounds = new HashMap<>();
-                for (String v : c.methodVars()) {
-                    bounds.put(v, new Bounds());
-                }
-                int k = c.params().size();
-                for (int i = 0; i < args.size(); i++) {
-                    JavaType param = byVarargs && i >= k - 1 ? component(c.params().get(k - 1))
-                            : i < k ? c.params().get(i) : JavaType.UNKNOWN;
-                    constrain(param, args.get(i), bounds);
-                }
-                for (String v : c.methodVars()) {
-                    solution.put(v, solve(bounds.get(v)));
-                    firm.put(v, bounds.get(v).equal.isEmpty() ? JavaType.UNKNOWN : solution.get(v));
-                }
-            }
-            result = hasTarget && !firm.isEmpty() ? substituteForTarget(result, solution, firm)
-                    : result.substitute(solution);
+        if (c.methodVars().isEmpty()) {
+            return dropMethodVars(result).upperBound();
         }
+        Map<String, JavaType> solution = new HashMap<>();
+        Map<String, JavaType> firm = new HashMap<>();
+        if (explicit.size() == c.methodVars().size()) {
+            for (int i = 0; i < explicit.size(); i++) {
+                solution.put(c.methodVars().get(i), explicit.get(i));
+            }
+        } else {
+            Map<String, Bounds> bounds = new HashMap<>();
+            for (String v : c.methodVars()) {
+                bounds.put(v, new Bounds());
+            }
+            int k = c.params().size();
+            for (int i = 0; i < args.size(); i++) {
+                JavaType param = byVarargs && i >= k - 1 ? component(c.params().get(k - 1))
+                        : i < k ? c.params().get(i) : JavaType.UNKNOWN;
+                constrain(param, args.get(i), bounds);
+            }
+            for (String v : c.methodVars()) {
+                solution.put(v, solve(bounds.get(v)));
+                firm.put(v, bounds.get(v).equal.isEmpty() ? JavaType.UNKNOWN : solution.get(v));
+            }
+        }
+        result = hasTarget && !firm.isEmpty() ? substituteForTarget(result, solution, firm)
+                : result.substitute(solution);
         return dropMethodVars(result).upperBound();
     }
 
@@ -365,26 +367,26 @@ final class Overloads {
         if (!b.equal.isEmpty()) {
             return b.equal.get(0);
         }
-        if (!b.lower.isEmpty()) {
-            List<JavaType> distinct = new ArrayList<>(new LinkedHashSet<>(b.lower));
-            if (distinct.size() == 1) {
-                return distinct.get(0);
-            }
-            for (JavaType top : distinct) {
-                boolean aboveAll = true;
-                for (JavaType other : distinct) {
-                    if (members.subtype(other.erasure(Compat.mapOf()), top.erasure(Compat.mapOf())) != Fit.YES) {
-                        aboveAll = false;
-                        break;
-                    }
-                }
-                if (aboveAll && top instanceof ClassType && ((ClassType) top).args().isEmpty()) {
-                    return top;
-                }
-            }
-            return JavaType.UNKNOWN;
+        if (b.lower.isEmpty()) {
+            return b.upper.size() == 1 ? b.upper.get(0) : JavaType.UNKNOWN;
         }
-        return b.upper.size() == 1 ? b.upper.get(0) : JavaType.UNKNOWN;
+        List<JavaType> distinct = new ArrayList<>(new LinkedHashSet<>(b.lower));
+        if (distinct.size() == 1) {
+            return distinct.get(0);
+        }
+        for (JavaType top : distinct) {
+            boolean aboveAll = true;
+            for (JavaType other : distinct) {
+                if (members.subtype(other.erasure(Compat.mapOf()), top.erasure(Compat.mapOf())) != Fit.YES) {
+                    aboveAll = false;
+                    break;
+                }
+            }
+            if (aboveAll && top instanceof ClassType && ((ClassType) top).args().isEmpty()) {
+                return top;
+            }
+        }
+        return JavaType.UNKNOWN;
     }
 
     /** 決まらなかったメソッドの型変数（名前の末尾が #）を不明にする。 */

@@ -162,17 +162,18 @@ public final class JavaSource {
     /** 構文木のノードを、探したり書き換えたりできる Node にする。同じノードには常に同じ Node を返す。 */
     public Node node(ParserRuleContext context) {
         Node node = nodes.get(context);
-        if (node == null) {
-            ParserRuleContext root = context;
-            while (root.getParent() != null) {
-                root = root.getParent();
-            }
-            if (root != tree) {
-                throw new IllegalArgumentException("the node belongs to another source");
-            }
-            node = new Node(this, context);
-            nodes.put(context, node);
+        if (node != null) {
+            return node;
         }
+        ParserRuleContext root = context;
+        while (root.getParent() != null) {
+            root = root.getParent();
+        }
+        if (root != tree) {
+            throw new IllegalArgumentException("the node belongs to another source");
+        }
+        node = new Node(this, context);
+        nodes.put(context, node);
         return node;
     }
 
@@ -354,12 +355,13 @@ public final class JavaSource {
         int seen = 0;
         for (int i = self - 1; i >= 0 && seen < ORDER_CONTEXT; i--) {
             ParserRuleContext found = sameIn(target, members.get(i));
-            if (found != null) {
-                seen++;
-                int stop = Declarations.whole(found).getStop().getTokenIndex();
-                if (best == null || stop > best[0]) {
-                    best = new int[] { stop, 0, members.get(i) instanceof FieldEdit ? 1 : 0 };
-                }
+            if (found == null) {
+                continue;
+            }
+            seen++;
+            int stop = Declarations.whole(found).getStop().getTokenIndex();
+            if (best == null || stop > best[0]) {
+                best = new int[] { stop, 0, members.get(i) instanceof FieldEdit ? 1 : 0 };
             }
         }
         if (best != null) {
@@ -368,12 +370,13 @@ public final class JavaSource {
         // 前に 1 つもなければ、後ろにあるメンバーを同じ数だけ見て、そのどれよりも前に入れる
         for (int i = self + 1; self >= 0 && i < members.size() && seen < ORDER_CONTEXT; i++) {
             ParserRuleContext found = sameIn(target, members.get(i));
-            if (found != null) {
-                seen++;
-                int start = Declarations.firstToken(this, found);
-                if (best == null || start < best[0]) {
-                    best = new int[] { start, 1, members.get(i) instanceof FieldEdit ? 1 : 0 };
-                }
+            if (found == null) {
+                continue;
+            }
+            seen++;
+            int start = Declarations.firstToken(this, found);
+            if (best == null || start < best[0]) {
+                best = new int[] { start, 1, members.get(i) instanceof FieldEdit ? 1 : 0 };
             }
         }
         return best;
@@ -395,11 +398,12 @@ public final class JavaSource {
             return null;
         }
         for (FieldEdit f : fieldEdits) {
-            if (!f.isRemoved() && Declarations.enclosingType(f.context()) == target) {
-                for (String name : ((FieldEdit) member).names()) {
-                    if (f.names().contains(name)) {
-                        return f.context();
-                    }
+            if (f.isRemoved() || Declarations.enclosingType(f.context()) != target) {
+                continue;
+            }
+            for (String name : ((FieldEdit) member).names()) {
+                if (f.names().contains(name)) {
+                    return f.context();
                 }
             }
         }
@@ -807,11 +811,12 @@ public final class JavaSource {
 
         @Override
         public void enterCreator(JavaParser.CreatorContext ctx) {
-            if (ctx.classCreatorRest() != null && !ctx.createdName().identifier().isEmpty()) {
-                List<JavaParser.IdentifierContext> ids = ctx.createdName().identifier();
-                callEdits.add(new CallEdit(JavaSource.this, ctx, null, ids.get(ids.size() - 1).getText(),
-                        true, ctx.classCreatorRest().arguments()));
+            if (ctx.classCreatorRest() == null || ctx.createdName().identifier().isEmpty()) {
+                return;
             }
+            List<JavaParser.IdentifierContext> ids = ctx.createdName().identifier();
+            callEdits.add(new CallEdit(JavaSource.this, ctx, null, ids.get(ids.size() - 1).getText(),
+                    true, ctx.classCreatorRest().arguments()));
         }
 
         @Override
