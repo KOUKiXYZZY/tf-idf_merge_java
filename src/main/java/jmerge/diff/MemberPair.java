@@ -125,7 +125,7 @@ public final class MemberPair {
         return patch;
     }
 
-    /** 内部用。right の字下げの単位に合わせた left の行。left がなければ空。 */
+    /** 内部用。right の字下げの単位に合わせた left の行。left がなければ空。中身を変更しないこと。 */
     public List<String> leftLines() {
         return leftLines;
     }

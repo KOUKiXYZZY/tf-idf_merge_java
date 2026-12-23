@@ -28,7 +28,7 @@ public final class Member {
     final FieldEdit field;
     /** 内部用。宣言 1 つ分の範囲（直前に続くコメント・アノテーション・修飾子から、本体の } または ; まで）。 */
     public final Declaration declaration;
-    /** 内部用。宣言の全体の記述を行に分けたもの。 */
+    /** 内部用。宣言の全体の記述を行に分けたもの（行末の空白は除く）。中身を変更しないこと。 */
     public final List<String> lines;
     int ordinal;
 
@@ -56,7 +56,7 @@ public final class Member {
         this.lines = Lines.of(declaration.text());
     }
 
-    /** 内部用。突き合わせに使うキー（クラスの名前 # シグネチャ）。 */
+    /** 内部用。メンバーを見分ける文字列（クラスの名前 # シグネチャ）。メソッドとコンストラクタは、これで突き合わせる。 */
     public String key() {
         return classPath + "#" + signature;
     }

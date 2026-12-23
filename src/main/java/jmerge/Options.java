@@ -16,7 +16,7 @@ public final class Options {
     public final int context;
     /** 内部用。unified diff の見出しに出す left の名前。 */
     public final String leftName;
-    /** 内部用。unified diff の見出しに出す right の名前。 */
+    /** 内部用。unified diff の見出しと report() に出す right の名前。 */
     public final String rightName;
     /** 内部用。手動マージの調査で、どちらの類似度もこれ未満なら NEITHER にする値。 */
     public final double lowScore;

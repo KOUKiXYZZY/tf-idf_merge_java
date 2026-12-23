@@ -25,6 +25,9 @@ public final class Regions {
     /** 内部用。対になる相手がない印。 */
     public final List<Marker> unmatched = new ArrayList<>();
 
+    private Regions() {
+    }
+
     /** 内部用。コメントが禁止領域の印で始まっているか。 */
     public static boolean isMarker(String comment) {
         return MARKER.matcher(comment).lookingAt();

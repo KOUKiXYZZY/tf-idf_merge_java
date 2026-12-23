@@ -22,6 +22,9 @@ import jmerge.diff.MemberDiff;
 import jmerge.diff.MemberPair;
 ```
 
+以前はすべてパッケージ `jmerge` にあった。前の版から移るときは、`Options` 以外の import を上の表のとおりに直す。
+直接起動するクラスの名前も、`jmerge.FolderReview` から `jmerge.review.FolderReview` に変わった（`./gradlew review` はそのまま使える）。
+
 補完には、説明が「内部用。」で始まるクラスやメンバーも出てくる（`Member`、`Lines`、`Regions`、`Options.context` など）。
 パッケージをまたいでライブラリの中で使うために公開しているもので、利用者が呼ぶものではない。
 
