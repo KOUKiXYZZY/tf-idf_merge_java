@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.region;
 
 import jedit.Compat;
 import java.util.ArrayList;
@@ -16,19 +16,22 @@ import org.antlr.v4.runtime.Token;
 
 import jedit.parser.JavaLexer;
 
-/** ソースから禁止領域の印を読み取る。印は行コメントだけ（文字列やブロックコメントの中のものは印にしない）。 */
-final class Regions {
+/** 内部用。ソースから禁止領域の印を読み取る。印は行コメントだけ（文字列やブロックコメントの中のものは印にしない）。 */
+public final class Regions {
     private static final Pattern MARKER = Pattern.compile("//\\s*(ADD|MOD|DEL)\\s*(開始|終了)\\s*<([^>]*)>");
 
-    final List<Region> regions = new ArrayList<>();
-    final List<Marker> unmatched = new ArrayList<>();
+    /** 内部用。読み取った禁止領域。開始行の順。 */
+    public final List<Region> regions = new ArrayList<>();
+    /** 内部用。対になる相手がない印。 */
+    public final List<Marker> unmatched = new ArrayList<>();
 
-    static boolean isMarker(String comment) {
+    /** 内部用。コメントが禁止領域の印で始まっているか。 */
+    public static boolean isMarker(String comment) {
         return MARKER.matcher(comment).lookingAt();
     }
 
-    /** firstLine は lines の最初の要素の行番号。 */
-    static Regions parse(List<String> lines, int firstLine) {
+    /** 内部用。firstLine は lines の最初の要素の行番号。 */
+    public static Regions parse(List<String> lines, int firstLine) {
         Regions result = new Regions();
         LinkedList<Marker> open = new LinkedList<>();
         Map<Integer, Matcher> found = new HashMap<>();
@@ -75,12 +78,13 @@ final class Regions {
         return result;
     }
 
-    static Regions parse(String text) {
+    /** 内部用。ソース全体から読み取る（行番号は 1 から）。 */
+    public static Regions parse(String text) {
         return parse(Compat.listOf(text.split("\\R", -1)), 1);
     }
 
-    /** ほかの領域の中に入っているものを除く。入力は開始行の順。 */
-    static List<Region> outermost(List<Region> sorted) {
+    /** 内部用。ほかの領域の中に入っているものを除く。入力は開始行の順。 */
+    public static List<Region> outermost(List<Region> sorted) {
         List<Region> result = new ArrayList<>();
         int end = -1;
         for (Region r : sorted) {

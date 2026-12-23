@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.region;
 
 import java.util.List;
 

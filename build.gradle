@@ -116,7 +116,7 @@ task review(type: JavaExec) {
     group = 'application'
     description = '手動マージの結果を調べる: <left> <right> <手動マージのフォルダー> [--encoding=MS932] [--csv=出力先.csv]'
     classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'jmerge.FolderReview'
+    mainClass = 'jmerge.review.FolderReview'
 }
 
 task index(type: JavaExec) {

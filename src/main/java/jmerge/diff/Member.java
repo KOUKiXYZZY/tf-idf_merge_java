@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.diff;
 
 import jedit.Compat;
 import java.util.ArrayList;
@@ -14,17 +14,22 @@ import jedit.JavaSource;
 import jedit.MethodEdit;
 import jedit.parser.JavaLexer;
 
-/** ソースから切り出したメンバー 1 つ。 */
-final class Member {
-    final Kind kind;
-    final String classPath;
+/** 内部用。ソースから切り出したメンバー 1 つ。 */
+public final class Member {
+    /** 内部用。メンバーの種類。 */
+    public final Kind kind;
+    /** 内部用。囲んでいるクラスの、外側からの名前の並び（Outer.Inner）。 */
+    public final String classPath;
     final String name;
     final String signature; // メソッドは calc(int)、フィールドは最初の名前
-    final List<String> names; // フィールドが宣言している名前（メソッドは空）
+    /** 内部用。フィールドが宣言している名前（メソッドは空）。 */
+    public final List<String> names;
     final MethodEdit method;
     final FieldEdit field;
-    final Declaration declaration;
-    final List<String> lines;
+    /** 内部用。宣言 1 つ分の範囲（直前に続くコメント・アノテーション・修飾子から、本体の } または ; まで）。 */
+    public final Declaration declaration;
+    /** 内部用。宣言の全体の記述を行に分けたもの。 */
+    public final List<String> lines;
     int ordinal;
 
     private Member(MethodEdit m) {
@@ -51,12 +56,13 @@ final class Member {
         this.lines = Lines.of(declaration.text());
     }
 
-    String key() {
+    /** 内部用。突き合わせに使うキー（クラスの名前 # シグネチャ）。 */
+    public String key() {
         return classPath + "#" + signature;
     }
 
-    /** 名前のあるクラスのメンバーを、ファイルに出てくる順に集める。 */
-    static List<Member> collect(JavaSource source) {
+    /** 内部用。名前のあるクラスのメンバーを、ファイルに出てくる順に集める。 */
+    public static List<Member> collect(JavaSource source) {
         List<Member> all = new ArrayList<>();
         for (MethodEdit m : source.methods()) {
             if (m.classPath() != null) {

@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.review;
 
 import jedit.Compat;
 import java.util.ArrayList;
@@ -13,6 +13,9 @@ import org.antlr.v4.runtime.Token;
 
 import jedit.JavaSource;
 import jedit.parser.JavaLexer;
+import jmerge.Options;
+import jmerge.diff.Member;
+import jmerge.diff.MemberDiff;
 
 /**
  * TF-IDF とコサイン類似度。

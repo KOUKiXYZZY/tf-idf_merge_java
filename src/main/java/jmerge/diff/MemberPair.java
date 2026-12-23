@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.diff;
 
 import jedit.Compat;
 import java.util.ArrayList;
@@ -8,13 +8,19 @@ import com.github.difflib.UnifiedDiffUtils;
 import com.github.difflib.patch.AbstractDelta;
 import com.github.difflib.patch.Patch;
 
+import jmerge.region.Marker;
+import jmerge.region.Region;
+import jmerge.region.Regions;
+
 /** left と right で一致したメンバーの組（片方にしかないものも 1 つの組）。 */
 public final class MemberPair {
     enum Action { NONE, TAKE_LEFT, DROP, KEEP_RIGHT }
 
     private final MemberDiff diff;
-    final Member left;
-    final Member right;
+    /** 内部用。left 側のメンバー。なければ null。 */
+    public final Member left;
+    /** 内部用。right 側のメンバー。なければ null。 */
+    public final Member right;
     private final Status status;
     private final List<String> leftLines; // right の字下げの単位に合わせた left の行
     private Patch<String> patch;
@@ -119,7 +125,8 @@ public final class MemberPair {
         return patch;
     }
 
-    List<String> leftLines() {
+    /** 内部用。right の字下げの単位に合わせた left の行。left がなければ空。 */
+    public List<String> leftLines() {
         return leftLines;
     }
 

@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.review;
 
 /** 手動でマージした結果が、差分の差分ブロック 1 つについてどちらを選んだか。 */
 public enum Choice {

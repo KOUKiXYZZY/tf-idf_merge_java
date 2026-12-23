@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.review;
 
 import jedit.Compat;
 import java.util.ArrayList;
@@ -10,6 +10,13 @@ import java.util.Map;
 import com.github.difflib.patch.AbstractDelta;
 
 import jedit.JavaSource;
+import jmerge.Options;
+import jmerge.diff.Kind;
+import jmerge.diff.Lines;
+import jmerge.diff.Member;
+import jmerge.diff.MemberDiff;
+import jmerge.diff.MemberPair;
+import jmerge.diff.Status;
 
 /**
  * 手動でマージした結果が、left と right のどちらを選んだかを調べる。

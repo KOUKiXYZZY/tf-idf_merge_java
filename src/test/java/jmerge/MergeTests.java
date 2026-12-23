@@ -5,6 +5,14 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 import jedit.JavaSource;
+import jmerge.diff.MemberDiff;
+import jmerge.diff.MemberPair;
+import jmerge.diff.Status;
+import jmerge.review.Choice;
+import jmerge.review.FolderReview;
+import jmerge.review.HunkChoice;
+import jmerge.review.MergeReview;
+import jmerge.review.Similarity;
 
 /** 依存なしのテスト。期待する文字列との完全一致で確かめる。失敗があれば終了コード 1。 */
 public final class MergeTests {

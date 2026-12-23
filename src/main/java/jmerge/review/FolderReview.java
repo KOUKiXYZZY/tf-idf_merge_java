@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.review;
 
 import jedit.Compat;
 import java.io.IOException;
@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import jedit.JavaSource;
+import jmerge.Options;
 
 /**
  * 手動でマージしたファイルを置いたフォルダーをまとめて調べる。

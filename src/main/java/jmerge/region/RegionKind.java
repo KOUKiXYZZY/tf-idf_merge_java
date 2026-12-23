@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.region;
 
 /** 禁止領域の種類。 */
 public enum RegionKind {

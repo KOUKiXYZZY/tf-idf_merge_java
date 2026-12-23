@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.review;
 
 import java.util.List;
 

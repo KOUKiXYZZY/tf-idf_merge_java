@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.diff;
 
 import jedit.Compat;
 import java.util.ArrayList;
@@ -12,25 +12,29 @@ import com.github.difflib.algorithm.myers.MyersDiffWithLinearSpace;
 import com.github.difflib.patch.AbstractDelta;
 import com.github.difflib.patch.Patch;
 
-/** 行の並びの扱い。差分は java-diff-utils で取る。 */
-final class Lines {
+import jmerge.Options;
+
+/** 内部用。行の並びの扱い。差分は java-diff-utils で取る。 */
+public final class Lines {
     private Lines() {
     }
 
-    static Patch<String> diff(List<String> from, List<String> to, Options options) {
+    /** 内部用。from から to への行の差分。取り方は options.algorithm。 */
+    public static Patch<String> diff(List<String> from, List<String> to, Options options) {
         return options.algorithm == Options.Algorithm.MYERS
                 ? DiffUtils.diff(from, to, new MyersDiff<String>())
                 : DiffUtils.diff(from, to, new MyersDiffWithLinearSpace<String>());
     }
 
-    static List<AbstractDelta<String>> deltas(Patch<String> patch) {
+    /** 内部用。差分ブロックを、元の側の行の順に並べたもの。 */
+    public static List<AbstractDelta<String>> deltas(Patch<String> patch) {
         List<AbstractDelta<String>> list = new ArrayList<>(patch.getDeltas());
         list.sort(Comparator.comparingInt(d -> d.getSource().getPosition()));
         return list;
     }
 
-    /** from の各行が to の何行目に対応するか。対応する行がなければ -1。 */
-    static int[] mapping(List<String> from, List<String> to, Options options) {
+    /** 内部用。from の各行が to の何行目に対応するか。対応する行がなければ -1。 */
+    public static int[] mapping(List<String> from, List<String> to, Options options) {
         int[] map = new int[from.size()];
         Arrays.fill(map, -1);
         int f = 0;
@@ -57,8 +61,8 @@ final class Lines {
         return lines;
     }
 
-    /** 行頭の字下げの単位を入れ替える（タブ → 空白 4 つ、など）。 */
-    static List<String> convertIndent(List<String> lines, String fromUnit, String toUnit) {
+    /** 内部用。行頭の字下げの単位を入れ替える（タブ → 空白 4 つ、など）。 */
+    public static List<String> convertIndent(List<String> lines, String fromUnit, String toUnit) {
         if (fromUnit.equals(toUnit) || fromUnit.isEmpty()) {
             return lines;
         }

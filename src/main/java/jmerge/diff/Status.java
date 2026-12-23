@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.diff;
 
 /** 組の状態。 */
 public enum Status {

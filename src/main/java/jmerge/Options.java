@@ -10,13 +10,20 @@ public final class Options {
         MYERS_LINEAR_SPACE
     }
 
-    final Algorithm algorithm;
-    final int context;
-    final String leftName;
-    final String rightName;
-    final double lowScore;
-    final double margin;
-    final boolean comments;
+    /** 内部用。差分の取り方。 */
+    public final Algorithm algorithm;
+    /** 内部用。unified diff で、違いの前後に出す行数。 */
+    public final int context;
+    /** 内部用。unified diff の見出しに出す left の名前。 */
+    public final String leftName;
+    /** 内部用。unified diff の見出しに出す right の名前。 */
+    public final String rightName;
+    /** 内部用。手動マージの調査で、どちらの類似度もこれ未満なら NEITHER にする値。 */
+    public final double lowScore;
+    /** 内部用。手動マージの調査で、left と right の類似度の差がこれ未満なら UNCLEAR にする値。 */
+    public final double margin;
+    /** 内部用。類似度の語に、コメントの中の単語を含めるか。 */
+    public final boolean comments;
 
     private Options(Algorithm algorithm, int context, String leftName, String rightName,
                     double lowScore, double margin, boolean comments) {

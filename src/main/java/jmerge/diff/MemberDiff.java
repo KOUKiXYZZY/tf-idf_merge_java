@@ -1,4 +1,4 @@
-package jmerge;
+package jmerge.diff;
 
 import jedit.Compat;
 import java.util.ArrayList;
@@ -14,6 +14,10 @@ import jedit.JavaSource;
 import jedit.MethodEdit;
 import jedit.Node;
 import jedit.parser.JavaParser;
+import jmerge.Options;
+import jmerge.region.Marker;
+import jmerge.region.Region;
+import jmerge.region.Regions;
 
 /**
  * 2 つの Java ソースを、メソッド・コンストラクタ・フィールドの単位で比べてマージする。
@@ -50,8 +54,8 @@ public final class MemberDiff {
         return new MemberDiff(left, right, options);
     }
 
-    /** 禁止領域の印を、メンバーの直前に続くコメントとして扱わないようにして解析する。 */
-    static JavaSource parse(String text) {
+    /** 内部用。禁止領域の印を、メンバーの直前に続くコメントとして扱わないようにして解析する。 */
+    public static JavaSource parse(String text) {
         JavaSource source = JavaSource.parse(text);
         source.detachComments(Regions::isMarker);
         return source;
