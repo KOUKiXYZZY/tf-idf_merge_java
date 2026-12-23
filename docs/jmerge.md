@@ -1,19 +1,10 @@
-# jmerge — メソッド単位の比較とマージ
+# jmerge
 
-2 つの Java ソース（left / right）を、メソッド・コンストラクタ・フィールドの単位に分けてペアにし、
-ペアごとの差分を出し、**自分で書いた規則**で「left を採用する／right のまま／削除する」を決めて、結果を作る。
+2 つの Java ソース（left / right）を、メソッド・コンストラクタ・フィールドの単位に分けてペアにし、ペアごとの差分を出す。
+そのうえで、自分で書いた規則で「left を採用する／right のまま／削除する」を決めて、結果を作る。
 解析と書き換えは `jedit`、行の差分は java-diff-utils 4.18 を使う。
 
 ## 使い方
-
-クラスは種類ごとのパッケージに分かれている。
-
-| パッケージ | 中身 |
-|---|---|
-| `jmerge` | `Options`（設定） |
-| `jmerge.diff` | 比較とマージ: `MemberDiff`、`MemberPair`、`Kind`、`Status` |
-| `jmerge.region` | マージの禁止領域: `Region`、`RegionKind`、`Marker` |
-| `jmerge.review` | 手動マージの調査: `MergeReview`、`FolderReview`、`MemberReview`、`HunkChoice`、`Choice`、`Similarity` |
 
 ```java
 import jedit.JavaSource;
@@ -21,12 +12,6 @@ import jmerge.Options;
 import jmerge.diff.MemberDiff;
 import jmerge.diff.MemberPair;
 ```
-
-以前はすべてパッケージ `jmerge` にあった。前の版から移るときは、`Options` 以外の import を上の表のとおりに直す。
-直接起動するクラスの名前も、`jmerge.FolderReview` から `jmerge.review.FolderReview` に変わった（`./gradlew review` はそのまま使える）。
-
-補完には、説明が「内部用。」で始まるクラスやメンバーも出てくる（`Member`、`Lines`、`Regions`、`Options.context` など）。
-パッケージをまたいでライブラリの中で使うために公開しているもので、利用者が呼ぶものではない。
 
 ```java
 JavaSource left = JavaSource.parse(Paths.get("old/Foo.java"));
@@ -64,6 +49,21 @@ System.out.print(diff.report());
 
 渡した `left` / `right` は変更しない。操作を 1 つも呼ばなければ `result()` は right と同じ文字列。
 
+クラスは種類ごとのパッケージに分かれている。
+
+| パッケージ | クラス |
+|---|---|
+| `jmerge` | `Options`（設定） |
+| `jmerge.diff` | 比較とマージ。`MemberDiff`（ペアの作成、`result()`、`report()`）、`MemberPair`（ペア 1 つ）、`Kind`、`Status` |
+| `jmerge.region` | マージの禁止領域。`Region`、`RegionKind`、`Marker` |
+| `jmerge.review` | 手動マージの調査。`MergeReview`、`FolderReview`、`MemberReview`、`HunkChoice`、`Choice`、`Similarity` |
+
+以前はすべてパッケージ `jmerge` にあった。前の版から移るときは、`Options` 以外の import を表のとおりに直す。
+直接起動するクラスの名前も `jmerge.FolderReview` から `jmerge.review.FolderReview` に変わった（`./gradlew review` はそのまま使える）。
+
+説明が「内部用。」で始まるクラスやメンバー（`Member`、`Lines`、`Regions`、`Options.context` など）は、
+パッケージをまたいでライブラリの中で使うために公開しているもので、利用者が呼ぶものではない。
+
 ## ペア（`MemberPair`）
 
 | メソッド | 内容 |
@@ -86,7 +86,7 @@ System.out.print(diff.report());
 | `preview()` | `takeLeft()` したらどうなるか（実行せずに確認する）。left の記述を right のインデントに合わせたもの |
 | `notes()` | 最後の操作の説明（結果に入らなかった right の禁止領域など） |
 
-ペアにする基準:
+ペアは次の基準で作る。
 
 - 対象は名前のあるクラス（インターフェース、enum、record、入れ子を含む）のメソッド・コンストラクタ・フィールド。
   無名クラスやメソッドの中のクラスのメンバーは、それを含む外側のメンバーの一部として扱う。
@@ -97,7 +97,9 @@ System.out.print(diff.report());
   テキストブロック（`"""`）は、内容の外側のインデントを除いて比べる。
 - 差分は、left のインデントの単位（タブ／空白）を right に合わせてから取る。
 
-## left を採用したメンバーにコメントを残す
+## メンバーにコメントを残す
+
+### left を採用したとき
 
 ```java
 p.takeLeftBeforeComment("old から採用 2026-12-15");
@@ -118,14 +120,14 @@ p.takeLeftBeforeComment("old から採用 2026-12-15");
 - `takeLeft()` と `comment(text)` を別々に呼んでも同じ（順番はどちらでもよい）。`comment(null)` で取り消す。
 - `report()` には `コメント: // ...` として出る。
 
-## right を残したメンバーにコメントを残す
+### right を残したとき
 
 ```java
 p.takeRightBeforeComment("new のまま（old の変更は不要）");
 ```
 
-right のメンバーの記述は変えず、その上にコメントだけを書く。書き方のルール（`//` の付け方、ブロックコメント、インデント、
-読めない文字列のエラー）は `takeLeftBeforeComment` と同じ。
+right のメンバーの記述は変えず、その上にコメントだけを書く。`//` の付け方、ブロックコメント、インデント、
+読めない文字列のエラーは `takeLeftBeforeComment` と同じ。
 
 - right にないメンバー（`LEFT_ONLY`）に呼ぶと `IllegalStateException`。
 - メンバーの中の禁止領域は、right の記述の一部としてそのまま残る。
@@ -150,10 +152,11 @@ audit(a);
 
 扱いは次の 2 つだけ。
 
-- **left の禁止領域は必ず残す。** left を採用すると、left のメンバーの記述がそのまま結果に入るので、その中の領域も一緒に入る。
-  left のメンバーを外から囲んでいる領域は、そのマーカーをメンバーの前後に書く（下の「メンバーを外から囲む left の領域」）。
-- **right の禁止領域はマージしない。** left を採用したメンバーは left の記述でまるごと置き換わり、right のメンバーの中にあった領域は結果に入らない。
-  left の記述の中に right の領域を混ぜることはしない。
+left の禁止領域は必ず残す。left を採用すると、left のメンバーの記述がそのまま結果に入るので、その中の領域も一緒に入る。
+left のメンバーを外から囲んでいる領域は、そのマーカーをメンバーの前後に書く（下の「メンバーを外から囲む left の領域」）。
+
+right の禁止領域はマージしない。left を採用したメンバーは left の記述でまるごと置き換わり、right のメンバーの中にあった領域は結果に入らない。
+left の記述の中に right の領域を混ぜることはしない。
 
 ```java
 // left                    // right                   // takeLeft() の結果
@@ -167,10 +170,8 @@ int f() {                  int f() {                  int f() {
 ```
 
 結果に入らなかった right の領域は、中身ごと `notes()` と `report()` に出る（例: `right の ADD <X> は採用しなかった: log();`）。
-right の領域を残したいメンバーは、`takeLeft()` を呼ばなければよい（right のまま残り、中の領域もそのまま残る）。
+right の領域を残したいメンバーは、`takeLeft()` を呼ばなければ right のまま残り、中の領域もそのまま残る。
 規則の中で `p.regions().isEmpty()` を見て決められる。
-
-細かい動き:
 
 | 状況 | 動き |
 |---|---|
@@ -227,10 +228,13 @@ System.out.print(review.report());
 //   left:3 right:3 merged:3  LEFT     left=0.68 right=0.31
 ```
 
-- 対象は、left と right で違いがあり（`CHANGED`）、マージした結果にもあるメンバー。ないものは `missingInMerged()`。
-- 差分ブロックは left と right の行の差分 1 つ。前後の同じ行をマージした結果の中で探し、その間をその差分ブロックに対応する行とする。
-  隣の行がマージした結果にないときは、範囲を外側へ広げて比べる（`widened()` が true）。
-- 判定（`choice()`）:
+対象は、left と right で違いがあり（`CHANGED`）、マージした結果にもあるメンバー。結果にないものは `missingInMerged()` に入る。
+
+差分ブロックは left と right の行の差分 1 つ。前後の同じ行をマージした結果の中で探し、その間をその差分ブロックに対応する行とする。
+隣の行がマージした結果にないときは、範囲を外側へ広げて比べる（`widened()` が true）。
+差分ブロックの外（left と right で同じ行）を手動で書き換えた場合は、調査の対象にならない。
+
+判定は `choice()` で取る。しきい値は `Options.defaults().thresholds(0.2, 0.1)` で変える。
 
 | 値 | 意味 |
 |---|---|
@@ -238,9 +242,6 @@ System.out.print(review.report());
 | `BOTH` | left の行と right の行が、両方そのまま入っている |
 | `NEITHER` | どちらとの類似度も低い（既定 0.2 未満） |
 | `UNCLEAR` | 類似度の差が小さい（既定 0.1 未満）。人の確認が必要な差分ブロック |
-
-- しきい値は `Options.defaults().thresholds(0.2, 0.1)` で変える。
-- 差分ブロックの外（left と right で同じ行）を手動で書き換えた場合は、調査の対象にならない。
 
 ### フォルダーをまとめて調べる（`FolderReview`）
 
@@ -267,7 +268,7 @@ LEFT 1 / RIGHT 0 / BOTH 0 / NEITHER 1 / UNCLEAR 0、範囲を広げて比較 0
 ```
 
 - 手動マージのフォルダーの中の `.java` を全部調べる（サブフォルダーも含む）。
-- 対応する left / right のファイルは、それぞれのフォルダーの下から**同じファイル名**で探す。
+- 対応する left / right のファイルは、それぞれのフォルダーの下から同じファイル名で探す。
   同じ名前が複数あるときは、`package` が同じものを選ぶ。それでも 1 つに決まらなければ、そのファイルは「調査できない」として理由を出す。
 - 手動マージのフォルダーが left や right のフォルダーの中にあっても、その中は探す対象にしない。
 - 類似度の計算に使う単語の重み（idf）は、見つかった left と right のファイル全部のメンバーから計算する
@@ -280,7 +281,7 @@ LEFT 1 / RIGHT 0 / BOTH 0 / NEITHER 1 / UNCLEAR 0、範囲を広げて比較 0
 | `--low=0.2` / `--margin=0.1` | `NEITHER` / `UNCLEAR` のしきい値 |
 | `--comments` | コメントの中の単語も類似度の計算に含める |
 
-CSV の列: `file, member, leftLine, rightLine, mergedLine, choice, exact, leftScore, rightScore, widened, problem`
+CSV の列は `file, member, leftLine, rightLine, mergedLine, choice, exact, leftScore, rightScore, widened, problem`。
 
 プログラムからも使える。
 
@@ -303,7 +304,7 @@ TF-IDF とコサイン類似度を、ライブラリを使わずに計算して�
 - 単語として数えるのは Java の字句（識別子、予約語、リテラル、演算子）。かっこ・セミコロン・カンマ・ピリオドは数えない。
   コメントは既定で数えない（`Options.commentsAsTerms(true)` で、コメントの中の単語も数える）。
 - 文書は left と right のメンバー 1 つずつ。`idf = ln((1 + 文書数) / (1 + その単語を含む文書数)) + 1`。
-- 単独でも使える: `Similarity.tfidf(left, right).score("a(x);", "a(y);")`、`idf("x")`。
+- 単独でも使える（`Similarity.tfidf(left, right).score("a(x);", "a(y);")`、`idf("x")`）。
 
 ## 設定（`Options`）
 
@@ -326,32 +327,11 @@ java-diff-utils の本体 jar に入っている差分の方式は Myers 法の 
 
 ## ビルドとテスト
 
-ソースは `jedit` と同じプロジェクトにある（`src/main/java/jmerge` と、その下の `diff`、`region`、`review`。テストは `src/test/java/jmerge`）。JDK 8 以上でビルドできる。
-
-```powershell
-./gradlew build
-```
-
-コンパイルして、テスト（`mergeTests` を含む）を実行し、`build/libs/jedit-1.0.jar` を作る。`jmerge` のクラスもこの jar に入る。
-`jmerge` のテストだけなら `./gradlew mergeTests`。
+`jedit` と同じプロジェクトにあり、`./gradlew build` でできる `build/libs/jedit-1.0.jar` に `jmerge` のクラスも入る。JDK 8 以上でビルドできる。
+ソースは `src/main/java/jmerge` と、その下の `diff`、`region`、`review`。テストは `src/test/java/jmerge` で、`./gradlew mergeTests` で実行する。
 
 直接起動するときのクラスパスは `build/libs/jedit-1.0.jar;lib/*`。
 
 ```powershell
 java -cp "build/libs/jedit-1.0.jar;lib/*" jmerge.review.FolderReview C:\work\old C:\work\new C:\work\merged
 ```
-
-## 構成
-
-| パッケージ | ファイル | 役割 |
-|---|---|---|
-| `jmerge` | `Options` | 設定 |
-| `jmerge.diff` | `MemberDiff` | ペアの作成、`result()`、`report()` |
-| | `MemberPair` | ペア 1 つ。差分、`takeLeft` / `drop`、コメント |
-| | `Status` / `Kind` | ペアの状態とメンバーの種類（列挙） |
-| | `Member` / `Lines` | メンバーの切り出し、行の差分（内部用） |
-| `jmerge.region` | `Region` / `Marker` / `RegionKind` | 禁止領域とマーカー |
-| | `Regions` | マーカーの読み取り（内部用） |
-| `jmerge.review` | `MergeReview` / `MemberReview` / `HunkChoice` / `Choice` | 手動マージの調査 |
-| | `FolderReview` | フォルダーをまとめて調べる（`review` の本体） |
-| | `Similarity` | TF-IDF |

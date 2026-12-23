@@ -1,11 +1,11 @@
 # シンボル表（DB）にデータを入れる
 
 型の解決（`resolve`、`TypeResolver`）は、クラス・メソッド・フィールドの宣言を登録した表（シンボル表）を参照して結果を出す。
-この表は SQLite のファイル 1 つ（例: `symbols.db`）で、入れる方法は 2 つある。コマンドを実行する方法と、自分の Java プログラムから呼ぶ方法。
+この表は SQLite のファイル 1 つ（例: `symbols.db`）で、コマンドからでも、自分の Java プログラムからでも入れられる。
 
 型の解決そのものの使い方は [README](../README.md) の「型の解決」の節にある。
 
-## 1. コマンドで入れる（`./gradlew index`）
+## コマンドで入れる
 
 ```powershell
 ./gradlew index --args="symbols.db --jdk --jar C:/path/to/libs --src C:/path/to/src"
@@ -22,16 +22,13 @@
 
 ```powershell
 ./gradlew index --args="symbols.db --jdk"
-```
-
-```powershell
 ./gradlew index --args="symbols.db --src C:/path/to/src"
 ```
 
-- パスは `/` で書く（`--args` の引用符の中では、`\` がエスケープとして扱われることがある）。
-- 相対パスは、プロジェクトのルートのフォルダーから見たものになる。
+パスは `/` で書く（`--args` の引用符の中では、`\` がエスケープとして扱われることがある）。
+相対パスは、プロジェクトのルートのフォルダーから見たものになる。
 
-## 2. 自分の Java プログラムから入れる
+## 自分の Java プログラムから入れる
 
 ```java
 try (SymbolDb db = SymbolDb.open(Paths.get("symbols.db"))) {
@@ -41,7 +38,7 @@ try (SymbolDb db = SymbolDb.open(Paths.get("symbols.db"))) {
 }
 ```
 
-`indexJars` と `indexSources` には、それぞれまとめて 1 回で渡す（jar どうしが互いのクラスを参照していることがあるため）。
+`indexJars` と `indexSources` には、それぞれまとめて 1 回で渡す。jar どうしが互いのクラスを参照していることがあるため。
 
 ## 入ったかどうかを確かめる
 
@@ -55,14 +52,14 @@ try (SymbolDb db = SymbolDb.open(Paths.get("symbols.db"))) {
 
 ## 知っておくこと
 
-- **入れる順番は JDK → jar → ソース。** ソースに書かれた型の名前を、先に入っている JDK と jar のクラスと照合して解決するため。
+- 入れる順番は JDK → jar → ソース。ソースに書かれた型の名前を、先に入っている JDK と jar のクラスと照合して解決するため。
   1 回のコマンドでまとめて渡せば、この順で処理される。
-- **2 回目以降は速い。** JDK は同じ版なら何もしない。jar も変わっていなければ読み直さない。
-- **ソースは 1 つでも変わると、渡したもの全部を読み直す。**
-- **jar を入れ替えたら、表を作り直す。** `symbols.db` を消してから実行し直すのが確実
-  （ソース側の型の名前が、古い jar をもとに解決されたまま残るため）。
-- **JRE ではなく JDK で動かす。** JDK と jar のクラスを読むのに javac を使う。
-- **ソースが使っている jar は全部渡す。** 渡していないライブラリの型は「不明」になる。
+- 2 回目以降は速い。JDK は同じ版なら何もしない。jar も変わっていなければ読み直さない。
+  ソースは 1 つでも変わると、渡したもの全部を読み直す。
+- jar を入れ替えたら、表を作り直す。ソース側の型の名前が、古い jar をもとに解決されたまま残るため。
+  `symbols.db` を消してから実行し直すのが確実。
+- JRE ではなく JDK で動かす。JDK と jar のクラスを読むのに javac を使う。
+- ソースが使っている jar は全部渡す。渡していないライブラリの型は「不明」になる。
   `./gradlew resolve --args="symbols.db C:/path/to/src"` の理由の内訳に
   「型がシンボル表にない」「親の型がシンボル表にない」が多ければ、jar の渡し忘れ。
 
