@@ -47,7 +47,7 @@ String result = src.text();
 
 - `src.ast()` はファイル全体の `CompilationUnit`。`src.find(クラス)` と `find(クラス, 条件)` は `src.ast().find(...)` と同じ。
   `Expression.class` や `Statement.class` のような親のクラスも渡せる。
-- どのクラスにも `find`（自分自身は含まない）、`parent()`、`children()`、`enclosing(クラス)`（いちばん近い祖先）、
+- どのクラスにも `find`（自分自身は含まない）、`parent()`、`children()`、`kakomu(クラス)`（いちばん近い祖先）、
   `text()`（元の記述）、`line()`（行番号）、`node()`（指すノードの `Node`）がある。
 - `find` は出てくる順に返す。同じ位置から始まるものは外側が先（`a.b().c()` なら `c` の呼び出しが先、`b` の呼び出しが後）。
 - 同じ構文には、常に同じオブジェクトを返す。読み取りは、部品があればそのクラス、なければ null。並びは `List`（なければ空）。
@@ -92,7 +92,7 @@ String result = src.text();
 - `call.ast()` は `MethodCall`、`ConstructorCall`、`ObjectCreation` のどれか。`method.ast()` は `MethodDecl` か `ConstructorDecl`、`field.ast()` は `FieldDecl`。
 - 逆向きは `edit()`（`CallEdit`、`MethodEdit`、`FieldEdit`）。既存の編集対象がない珍しい形（`<T>this(...)`、record の短い形のコンストラクタ）では null で、
   そのときは種類ごとの編集（`addArgument`、`addParameter` など）は `UnsupportedOperationException`。文法の木へは `node()`。
-- 型の解決には、そのまま渡せる（`r.target(call)`、`r.typeOf(expression)`、`r.receiverType(call)`、`r.reason(call)`、`r.signature(method)`）。
+- 型の解決には、そのまま渡せる（`r.target(call)`、`r.typeOf(expression)`、`r.yobidashiMotoType(call)`、`r.reason(call)`、`r.signature(method)`）。
 
 ```java
 Resolution r = new TypeResolver(db).resolve(src);

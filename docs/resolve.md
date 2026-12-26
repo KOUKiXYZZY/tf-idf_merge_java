@@ -23,7 +23,7 @@ try (SymbolDb db = SymbolDb.open(Paths.get("symbols.db"))) {
 
 - `r.target(call)` は呼び出し先の宣言を返す（`owner()`、`name()`、`parameterTypes()`、`returnType()`、`origin()` = JDK / JAR / SOURCE）。`new` ならコンストラクタ。
 - `r.typeOf(call)` は式の型。型引数を当てはめたあとの型になる（`list.get(0)` なら `java.lang.String` など）。
-- ほかに `r.receiverType(call)`、`r.signature(methodEdit)`、`r.reason(call)`（解決できなかった理由）、`r.unresolved()` がある。
+- ほかに `r.yobidashiMotoType(call)`、`r.signature(methodEdit)`、`r.reason(call)`（解決できなかった理由）、`r.unresolved()` がある。
 - 型は `java.util.Map<java.lang.String, java.util.List<java.lang.Integer>>` の形の文字列。入れ子の型は `java.util.Map.Entry`。
 
 ## 制限

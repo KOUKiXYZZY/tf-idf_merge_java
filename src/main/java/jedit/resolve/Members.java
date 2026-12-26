@@ -433,7 +433,7 @@ final class Members {
     /**
      * 関数型インターフェースなら、その抽象メソッドの仮引数の個数。決められなければ null。
      */
-    Integer functionalArity(String fqn) {
+    Integer functionalHikisuuNoKazu(String fqn) {
         return functionalArityCache.computeIfAbsent(fqn, key -> {
             Ancestors ancestors = ancestors(new ClassType(key, Compat.listOf()));
             if (!ancestors.complete()) {

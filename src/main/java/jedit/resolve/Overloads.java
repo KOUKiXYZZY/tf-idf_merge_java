@@ -194,7 +194,7 @@ final class Overloads {
         if (!info.kind().equals("INTERFACE")) {
             return Fit.NO;
         }
-        Integer arity = members.functionalArity(c.fqn());
+        Integer arity = members.functionalHikisuuNoKazu(c.fqn());
         return lambda.arity() >= 0 && arity != null && arity != lambda.arity() ? Fit.NO : Fit.MAYBE;
     }
 
@@ -276,7 +276,7 @@ final class Overloads {
             for (int i = 0; i < args.size(); i++) {
                 JavaType param = byVarargs && i >= k - 1 ? component(c.params().get(k - 1))
                         : i < k ? c.params().get(i) : JavaType.UNKNOWN;
-                constrain(param, args.get(i), bounds);
+                seiyakuWoAtsumeru(param, args.get(i), bounds);
             }
             for (String v : c.methodVars()) {
                 solution.put(v, solve(bounds.get(v)));
@@ -302,7 +302,7 @@ final class Overloads {
     }
 
     /** 実引数の型 arg が仮引数の型 param に渡せる、という事実から制約を集める。 */
-    private void constrain(JavaType param, JavaType arg, Map<String, Bounds> bounds) {
+    private void seiyakuWoAtsumeru(JavaType param, JavaType arg, Map<String, Bounds> bounds) {
         if (!isValue(arg)) {
             return;
         }
@@ -311,7 +311,7 @@ final class Overloads {
             bounds.get(((TypeVar) param).name()).lower.add(Members.box(arg));
         } else if (param instanceof ArrayType && arg instanceof ArrayType) {
             if (!(((ArrayType) arg).component() instanceof Primitive)) {
-                constrain(((ArrayType) param).component(), ((ArrayType) arg).component(), bounds);
+                seiyakuWoAtsumeru(((ArrayType) param).component(), ((ArrayType) arg).component(), bounds);
             }
         } else if (param instanceof ClassType && !((ClassType) param).args().isEmpty()) {
             ClassType seen = members.asSuper(arg, ((ClassType) param).fqn());
@@ -339,7 +339,7 @@ final class Overloads {
                 if (pw.bound() instanceof TypeVar && bounds.containsKey(((TypeVar) pw.bound()).name())) {
                     bounds.get(((TypeVar) pw.bound()).name()).lower.add(upper);
                 } else {
-                    constrain(pw.bound(), upper, bounds);
+                    seiyakuWoAtsumeru(pw.bound(), upper, bounds);
                 }
             } else if (pw.bound() instanceof TypeVar && bounds.containsKey(((TypeVar) pw.bound()).name())) {
                 if (a instanceof Wildcard) {

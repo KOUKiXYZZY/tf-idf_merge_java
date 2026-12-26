@@ -82,7 +82,7 @@ public abstract class Decl extends AstNode {
             return false;
         }
         int first = Declarations.firstTokenOf(source, context);
-        int from = first == 0 || !(removedHere || removedByEdit()) ? first : Declarations.removalStart(source, context);
+        int from = first == 0 || !(removedHere || removedByEdit()) ? first : Declarations.kesuHajime(source, context);
         if (!before.isEmpty() && from < first) {
             // 消す宣言の前に入れる: 消す範囲（直前の改行を含む空白から）の先頭に入れると残る。
             // 消える空白（空行とインデント）を前に付けて、宣言のあった所に置く

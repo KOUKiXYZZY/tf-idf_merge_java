@@ -32,7 +32,7 @@ public final class StatementQuery {
 
     /** かっこの中が code と同じもの。for 文は、かっこの中の全体（int i = 0; i < n; i++ など）。 */
     public StatementQuery condition(String code) {
-        String wanted = squeeze(code);
+        String wanted = kuuhakuWoToru(code);
         return where(n -> header(n).equals(wanted));
     }
 
@@ -44,7 +44,7 @@ public final class StatementQuery {
 
     /** 中身が code と同じもの。本体がブロックなら { } の内側と比べる。if 文の else 側は見ない。 */
     public StatementQuery body(String code) {
-        String wanted = unbrace(squeeze(code));
+        String wanted = kakkoWoToru(kuuhakuWoToru(code));
         return where(n -> body(n).equals(wanted));
     }
 
@@ -99,14 +99,14 @@ public final class StatementQuery {
     }
 
     private static String body(Node n) {
-        return unbrace(((JavaParser.StatementContext) n.context()).statement(0).getText());
+        return kakkoWoToru(((JavaParser.StatementContext) n.context()).statement(0).getText());
     }
 
-    private static String squeeze(String code) {
+    private static String kuuhakuWoToru(String code) {
         return code.replaceAll("\\s+", "");
     }
 
-    private static String unbrace(String code) {
+    private static String kakkoWoToru(String code) {
         return code.startsWith("{") && code.endsWith("}") ? code.substring(1, code.length() - 1) : code;
     }
 }

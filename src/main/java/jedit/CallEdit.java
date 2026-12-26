@@ -72,7 +72,7 @@ public final class CallEdit {
 
     /** この呼び出しの構文のクラス（MethodCall、ConstructorCall、ObjectCreation のどれか）。 */
     public Expression ast() {
-        return (Expression) source.astTree().enclosing(context);
+        return (Expression) source.astTree().kakomu(context);
     }
 
     /** 元の記述の行番号（1 始まり）。 */

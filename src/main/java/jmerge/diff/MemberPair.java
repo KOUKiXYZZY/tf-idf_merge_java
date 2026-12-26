@@ -132,15 +132,15 @@ public final class MemberPair {
 
     /** このメンバーの right 側にある禁止領域。left を採用すると、メンバーの中にあるものは結果に入らない。 */
     public List<Region> regions() {
-        return right == null ? Compat.listOf() : overlapping(diff.rightRegions.regions, right);
+        return right == null ? Compat.listOf() : kasanaru(diff.rightRegions.regions, right);
     }
 
     /** このメンバーの left 側にある禁止領域。left を採用すると、left の記述の一部としてそのまま結果に入る。 */
     public List<Region> leftRegions() {
-        return left == null ? Compat.listOf() : overlapping(diff.leftRegions.regions, left);
+        return left == null ? Compat.listOf() : kasanaru(diff.leftRegions.regions, left);
     }
 
-    private static List<Region> overlapping(List<Region> regions, Member m) {
+    private static List<Region> kasanaru(List<Region> regions, Member m) {
         List<Region> result = new ArrayList<>();
         for (Region r : regions) {
             if (r.startLine() <= m.declaration.lastLine() && r.endLine() >= m.declaration.firstLine()) {
@@ -359,7 +359,7 @@ public final class MemberPair {
             }
         }
         List<String> result = new ArrayList<>();
-        for (Region r : Regions.outermost(touched)) {
+        for (Region r : Regions.ichibanSoto(touched)) {
             if (inside.contains(r.startLine()) && inside.contains(r.endLine())) {
                 result.add("right の " + describe(r) + " " + what + ": " + inside(r));
             } else {

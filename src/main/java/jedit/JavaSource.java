@@ -277,7 +277,7 @@ public final class JavaSource {
         ParserRuleContext target = type(className);
         String key = member.key(false);
         for (MethodEdit m : methodEdits) {
-            if (!m.isRemoved() && Declarations.enclosingType(m.context()) == target && m.key(true).equals(key)) {
+            if (!m.isRemoved() && Declarations.kakomuType(m.context()) == target && m.key(true).equals(key)) {
                 return false;
             }
         }
@@ -314,7 +314,7 @@ public final class JavaSource {
                 return false;
             }
             for (FieldEdit f : fieldEdits) {
-                if (!f.isRemoved() && Declarations.enclosingType(f.context()) == target && f.names().contains(name)) {
+                if (!f.isRemoved() && Declarations.kakomuType(f.context()) == target && f.names().contains(name)) {
                     return false;
                 }
             }
@@ -331,15 +331,15 @@ public final class JavaSource {
      * コピー元で前にあるメンバー（近い順）、次に後ろにあるメンバー（近い順）のうち、コピー先にもあるもの。なければ null。
      */
     private int[] anchorFor(JavaSource from, ParserRuleContext context, ParserRuleContext target) {
-        ParserRuleContext sourceType = Declarations.enclosingType(context);
+        ParserRuleContext sourceType = Declarations.kakomuType(context);
         List<Object> members = new ArrayList<>();
         for (MethodEdit m : from.methodEdits) {
-            if (Declarations.enclosingType(m.context()) == sourceType) {
+            if (Declarations.kakomuType(m.context()) == sourceType) {
                 members.add(m);
             }
         }
         for (FieldEdit f : from.fieldEdits) {
-            if (Declarations.enclosingType(f.context()) == sourceType) {
+            if (Declarations.kakomuType(f.context()) == sourceType) {
                 members.add(f);
             }
         }
@@ -391,14 +391,14 @@ public final class JavaSource {
         if (member instanceof MethodEdit) {
             String key = ((MethodEdit) member).key(false);
             for (MethodEdit m : methodEdits) {
-                if (!m.isRemoved() && Declarations.enclosingType(m.context()) == target && m.key(true).equals(key)) {
+                if (!m.isRemoved() && Declarations.kakomuType(m.context()) == target && m.key(true).equals(key)) {
                     return m.context();
                 }
             }
             return null;
         }
         for (FieldEdit f : fieldEdits) {
-            if (f.isRemoved() || Declarations.enclosingType(f.context()) != target) {
+            if (f.isRemoved() || Declarations.kakomuType(f.context()) != target) {
                 continue;
             }
             for (String name : ((FieldEdit) member).names()) {
@@ -411,7 +411,7 @@ public final class JavaSource {
     }
 
     private static String sourceClass(ParserRuleContext member) {
-        ParserRuleContext type = Declarations.enclosingType(member);
+        ParserRuleContext type = Declarations.kakomuType(member);
         if (type == null) {
             throw new IllegalArgumentException("a member of an anonymous class needs a class name to copy into");
         }
@@ -573,7 +573,7 @@ public final class JavaSource {
         int fieldAnchor = open;
         boolean afterField = false;
         for (FieldEdit f : fieldEdits) {
-            if (Declarations.enclosingType(f.context()) == type) {
+            if (Declarations.kakomuType(f.context()) == type) {
                 fieldAnchor = Declarations.whole(f.context()).getStop().getTokenIndex();
                 afterField = true;
             }

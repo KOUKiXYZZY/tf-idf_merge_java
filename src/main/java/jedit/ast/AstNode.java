@@ -78,7 +78,7 @@ public abstract class AstNode {
     }
 
     /** いちばん近い祖先のうち kind のもの。自分自身は含まない。なければ null。 */
-    public <T extends AstNode> T enclosing(Class<T> kind) {
+    public <T extends AstNode> T kakomu(Class<T> kind) {
         for (AstNode p = parent; p != null; p = p.parent) {
             if (kind.isInstance(p)) {
                 return kind.cast(p);

@@ -126,9 +126,9 @@ public final class AstTests {
         eq("parent: null at the root", "null", str(s.ast().parent()));
         eq("children: direct parts", "Name Literal Name", kinds(calls.get(0).children()));
         eq("children: parent of a child", "true", str(calls.get(0).children().get(0).parent() == calls.get(0)));
-        eq("enclosing: nearest of the kind", "a.b().c()", str(calls.get(3).enclosing(MethodCall.class)));
-        eq("enclosing: none", "null", str(calls.get(0).enclosing(MethodCall.class)));
-        eq("enclosing: the root", "true", str(calls.get(0).enclosing(CompilationUnit.class) == s.ast()));
+        eq("kakomu: nearest of the kind", "a.b().c()", str(calls.get(3).kakomu(MethodCall.class)));
+        eq("kakomu: none", "null", str(calls.get(0).kakomu(MethodCall.class)));
+        eq("kakomu: the root", "true", str(calls.get(0).kakomu(CompilationUnit.class) == s.ast()));
         eq("line", "4", str(calls.get(1).line()));
         eq("node: the whole call", "obj.bar(2, y)", calls.get(0).node().text());
         eq("node: qualified call", "true", str(calls.get(0).node().is(JavaParser.MemberReferenceExpressionContext.class)));
@@ -1384,15 +1384,15 @@ public final class AstTests {
         {
             String src = "class A { void t() { Runnable r = new Runnable() { public void run() { foo(); } }; } }";
             MethodCall n = first(MethodCall.class, src, src);
-            read("n.enclosing(MethodDecl.class).name()", "run", () -> n.enclosing(MethodDecl.class).name());
-            read("n.enclosing(ClassDecl.class).name()", "A", () -> n.enclosing(ClassDecl.class).name());
-            read("kind(n.enclosing(ObjectCreation.class))", "ObjectCreation", () -> kind(n.enclosing(ObjectCreation.class)));
+            read("n.kakomu(MethodDecl.class).name()", "run", () -> n.kakomu(MethodDecl.class).name());
+            read("n.kakomu(ClassDecl.class).name()", "A", () -> n.kakomu(ClassDecl.class).name());
+            read("kind(n.kakomu(ObjectCreation.class))", "ObjectCreation", () -> kind(n.kakomu(ObjectCreation.class)));
         }
         {
             String src = "class A { void t() { r = () -> { foo(); }; } }";
             MethodCall n = first(MethodCall.class, src, src);
-            read("n.enclosing(MethodDecl.class).name()", "t", () -> n.enclosing(MethodDecl.class).name());
-            read("kind(n.enclosing(Lambda.class))", "Lambda", () -> kind(n.enclosing(Lambda.class)));
+            read("n.kakomu(MethodDecl.class).name()", "t", () -> n.kakomu(MethodDecl.class).name());
+            read("kind(n.kakomu(Lambda.class))", "Lambda", () -> kind(n.kakomu(Lambda.class)));
         }
     }
 
@@ -1960,7 +1960,7 @@ public final class AstTests {
         org.antlr.v4.runtime.ParserRuleContext ctx = (org.antlr.v4.runtime.ParserRuleContext) tree;
         Class<? extends AstNode> expected = expectedClass(ctx);
         if (expected != null) {
-            AstNode found = s.astTree().enclosing(ctx);
+            AstNode found = s.astTree().kakomu(ctx);
             AstNode n = found != null && found.node().context() == ctx ? found : null; // ちょうど ctx を指すものだけ
             if (!expected.isInstance(n)) {
                 problems.add("gap: " + ctx.getClass().getSimpleName() + " at line " + ctx.getStart().getLine()

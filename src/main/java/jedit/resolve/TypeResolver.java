@@ -154,7 +154,7 @@ public final class TypeResolver {
             return null;
         }
 
-        List<String> enclosing() {
+        List<String> kakomu() {
             List<String> list = new ArrayList<>();
             for (int i = frames.size() - 1; i >= 0; i--) {
                 if (frames.get(i).isClass && frames.get(i).fqn != null) {
@@ -190,7 +190,7 @@ public final class TypeResolver {
                 }
             }
             Set<String> vars = typeVarBounds.keySet();
-            JavaType type = JavaType.parse(raw.resolve(names, enclosing(), vars), vars);
+            JavaType type = JavaType.parse(raw.resolve(names, kakomu(), vars), vars);
             if (raw.isDiamond() && type instanceof ClassType) {
                 return new ClassType(((ClassType) type).fqn(), unknownArgs(((ClassType) type).fqn()));
             }
@@ -540,7 +540,7 @@ public final class TypeResolver {
         }
 
         JavaType elementType(JavaType iterable) {
-            JavaType type = receiverForm(iterable);
+            JavaType type = yobidashiMotoNoKatachi(iterable);
             if (type instanceof ArrayType) {
                 ArrayType a = (ArrayType) type;
                 return a.component();
@@ -715,7 +715,7 @@ public final class TypeResolver {
             if (unsure && !Character.isUpperCase(name.charAt(0))) {
                 return JavaType.UNKNOWN; // 表にない親から受け継いだフィールドかもしれない
             }
-            String fqn = names.resolve(name, enclosing());
+            String fqn = names.resolve(name, kakomu());
             if (fqn != null) {
                 return new TypeRef(fqn);
             }
@@ -723,7 +723,7 @@ public final class TypeResolver {
         }
 
         /** 受け手として使える形にする: 型変数は境界に、ワイルドカードは上限に直す。 */
-        JavaType receiverForm(JavaType type) {
+        JavaType yobidashiMotoNoKatachi(JavaType type) {
             JavaType t = type.upperBound();
             for (int guard = 0; guard < 5 && t instanceof TypeVar; guard++) {
                 t = typeVarBounds.getOrDefault(((TypeVar) t).name(), JavaType.OBJECT).upperBound();
@@ -747,7 +747,7 @@ public final class TypeResolver {
                 String nested = members.memberType(t.fqn(), name);
                 return nested != null ? new TypeRef(nested) : JavaType.UNKNOWN;
             }
-            JavaType type = receiverForm(qualifier);
+            JavaType type = yobidashiMotoNoKatachi(qualifier);
             if (type instanceof ArrayType) {
                 return name.equals("length") ? JavaType.INT : JavaType.UNKNOWN;
             }
@@ -940,8 +940,8 @@ public final class TypeResolver {
             if (m.innerCreator() != null) {
                 JavaParser.InnerCreatorContext inner = m.innerCreator();
                 JavaType type = JavaType.UNKNOWN;
-                if (receiverForm(qualifier) instanceof ClassType) {
-                    ClassType outer = (ClassType) receiverForm(qualifier);
+                if (yobidashiMotoNoKatachi(qualifier) instanceof ClassType) {
+                    ClassType outer = (ClassType) yobidashiMotoNoKatachi(qualifier);
                     String fqn = members.memberType(outer.fqn(), inner.identifier().getText());
                     if (fqn != null) {
                         JavaParser.NonWildcardTypeArgumentsOrDiamondContext a =
@@ -1179,7 +1179,7 @@ public final class TypeResolver {
                 ClassType type = new ClassType(t.fqn(), Compat.listOf());
                 return finish(ctx, members.methods(type, name, true), args, explicit, type);
             }
-            JavaType type = receiverForm(receiver);
+            JavaType type = yobidashiMotoNoKatachi(receiver);
             if (type instanceof ArrayType) {
                 return finish(ctx, members.methods(JavaType.OBJECT, name, false), args, explicit, type);
             }

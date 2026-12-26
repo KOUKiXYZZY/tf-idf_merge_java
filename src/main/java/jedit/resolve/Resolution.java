@@ -60,7 +60,7 @@ public final class Resolution {
     }
 
     /** 呼び出しの受け手の型。受け手を書いていない呼び出しでは、メソッドが見つかったクラス。 */
-    public String receiverType(CallEdit call) {
+    public String yobidashiMotoType(CallEdit call) {
         Call c = calls.get(call.context());
         return c == null ? null : print(c.yobidashiMoto());
     }
@@ -81,7 +81,7 @@ public final class Resolution {
         return print(types.get(expression));
     }
 
-    // 構文のクラスから引く。どれも既存のメソッドに回す。edit() が null なら、target と receiverType は null、reason は "not visited"。
+    // 構文のクラスから引く。どれも既存のメソッドに回す。edit() が null なら、target と yobidashiMotoType は null、reason は "not visited"。
 
     /** 呼び出し先の宣言（target(CallEdit) と同じ）。 */
     public ResolvedMethod target(MethodCall call) {
@@ -98,9 +98,9 @@ public final class Resolution {
         return call.edit() == null ? null : target(call.edit());
     }
 
-    /** 呼び出しの受け手の型（receiverType(CallEdit) と同じ）。 */
-    public String receiverType(MethodCall call) {
-        return call.edit() == null ? null : receiverType(call.edit());
+    /** 呼び出しの受け手の型（yobidashiMotoType(CallEdit) と同じ）。 */
+    public String yobidashiMotoType(MethodCall call) {
+        return call.edit() == null ? null : yobidashiMotoType(call.edit());
     }
 
     /** 解決できなかった理由（reason(CallEdit) と同じ）。 */

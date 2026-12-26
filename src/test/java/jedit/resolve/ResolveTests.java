@@ -219,7 +219,7 @@ public final class ResolveTests {
         // 内側のクラスから外側のクラスのメンバー
         target(r, src, "first()", 1, "p.Base.first() : T");
         target(r, src, "outerOnly()", 0, "p.Use.outerOnly() : void");
-        eq("receiver of outer call", "p.Use", r.receiverType(call(src, "outerOnly()", 0)));
+        eq("receiver of outer call", "p.Use", r.yobidashiMotoType(call(src, "outerOnly()", 0)));
 
         // 宣言のシグネチャ
         MethodEdit m = src.methods("m").get(0);
@@ -237,7 +237,7 @@ public final class ResolveTests {
             MethodCall m = (MethodCall) c.ast();
             eq("ast target of " + c.text(), String.valueOf(r.target(c)), String.valueOf(r.target(m)));
             eq("ast type of " + c.text(), String.valueOf(r.typeOf(c)), String.valueOf(r.typeOf((Expression) m)));
-            eq("ast receiver of " + c.text(), String.valueOf(r.receiverType(c)), String.valueOf(r.receiverType(m)));
+            eq("ast receiver of " + c.text(), String.valueOf(r.yobidashiMotoType(c)), String.valueOf(r.yobidashiMotoType(m)));
             eq("ast reason of " + c.text(), String.valueOf(r.reason(c)), String.valueOf(r.reason(m)));
         }
         for (CallEdit c : src.creations()) {

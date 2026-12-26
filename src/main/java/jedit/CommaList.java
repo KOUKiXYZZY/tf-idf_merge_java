@@ -92,10 +92,10 @@ final class CommaList {
         String sep = separator();
         int p = 0;
         while (p <= n) {
-            int prev = lastKeptBefore(p);
+            int prev = maeNoNokoru(p);
             List<String> group = new ArrayList<>();
             int q = p;
-            while (q <= n && lastKeptBefore(q) == prev) {
+            while (q <= n && maeNoNokoru(q) == prev) {
                 group.addAll(inserts.get(q));
                 q++;
             }
@@ -114,7 +114,7 @@ final class CommaList {
         return changed;
     }
 
-    private int lastKeptBefore(int position) {
+    private int maeNoNokoru(int position) {
         for (int i = Math.min(position, size()) - 1; i >= 0; i--) {
             if (!removed[i]) {
                 return i;

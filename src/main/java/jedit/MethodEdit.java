@@ -126,7 +126,7 @@ public final class MethodEdit {
 
     /** この宣言の構文のクラス（MethodDecl か ConstructorDecl）。 */
     public Decl ast() {
-        return (Decl) source.astTree().enclosing(context);
+        return (Decl) source.astTree().kakomu(context);
     }
 
     /** このメソッド宣言のノード。中を探したり、文を書き換えたりするときに使う。 */

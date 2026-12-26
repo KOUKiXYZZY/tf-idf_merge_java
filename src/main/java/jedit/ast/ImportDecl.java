@@ -23,7 +23,7 @@ public final class ImportDecl extends AstNode {
      */
     @Override
     public void remove() {
-        if (context.getStart().getTokenIndex() == 0 && aloneOnLine()) {
+        if (context.getStart().getTokenIndex() == 0 && ushiroNiNaniMoNai()) {
             markRemoved();
             removedFirstLine = true;
         } else {
@@ -46,7 +46,7 @@ public final class ImportDecl extends AstNode {
     }
 
     /** 後ろの同じ行に何もないか（直後がファイルの終わりか、改行を含む空白）。 */
-    private boolean aloneOnLine() {
+    private boolean ushiroNiNaniMoNai() {
         Token following = source.tokens.get(context.getStop().getTokenIndex() + 1);
         return following.getType() == Token.EOF
                 || (following.getType() == JavaLexer.WS && following.getText().indexOf('\n') >= 0);

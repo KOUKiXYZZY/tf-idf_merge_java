@@ -80,7 +80,7 @@ public final class Ast {
     }
 
     /** 内部用。このノード自身か、これを含むいちばん内側の AstNode。 */
-    public AstNode enclosing(ParserRuleContext context) {
+    public AstNode kakomu(ParserRuleContext context) {
         for (ParserRuleContext p = context; p != null; p = p.getParent()) {
             AstNode node = byContext.get(p);
             if (node != null) {

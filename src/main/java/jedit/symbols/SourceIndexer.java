@@ -57,7 +57,7 @@ final class SourceIndexer {
         final List<Parameter> recordComponents = new ArrayList<>();
         boolean compactConstructor;
         final List<Decl> nested = new ArrayList<>();
-        final List<String> enclosing = new ArrayList<>(); // 自分を先頭に、外側へ
+        final List<String> kakomu = new ArrayList<>(); // 自分を先頭に、外側へ
         final Set<String> typeVars = new LinkedHashSet<>();
         long id = -1;
     }
@@ -248,12 +248,12 @@ final class SourceIndexer {
         if (outer != null) {
             d.outerFqn = outer.fqn;
             d.fqn = outer.fqn + "." + d.simpleName;
-            d.enclosing.add(d.fqn);
-            d.enclosing.addAll(outer.enclosing);
+            d.kakomu.add(d.fqn);
+            d.kakomu.addAll(outer.kakomu);
             d.typeVars.addAll(outer.typeVars);
         } else {
             d.fqn = packageName.isEmpty() ? d.simpleName : packageName + "." + d.simpleName;
-            d.enclosing.add(d.fqn);
+            d.kakomu.add(d.fqn);
         }
         for (TypeParameter p : d.typeParams) {
             d.typeVars.add(p.name());
@@ -448,8 +448,8 @@ final class SourceIndexer {
         boolean implicitlyStatic = d.outerFqn != null
                 && (d.nestedInInterface || !d.kind.equals("CLASS"));
         String access = d.nestedInInterface ? "public" : SourceShapes.access(d.mods);
-        int dot = d.enclosing.get(d.enclosing.size() - 1).lastIndexOf('.');
-        String packageName = dot < 0 ? "" : d.enclosing.get(d.enclosing.size() - 1).substring(0, dot);
+        int dot = d.kakomu.get(d.kakomu.size() - 1).lastIndexOf('.');
+        String packageName = dot < 0 ? "" : d.kakomu.get(d.kakomu.size() - 1).substring(0, dot);
         List<String> paramNames = d.typeParams.stream().map(TypeParameter::name).collect(java.util.stream.Collectors.toList());
         d.id = db.insertType(new TypeInfo(d.fqn, packageName, d.simpleName, d.outerFqn, d.kind, paramNames, access,
                 d.mods.contains("static") || implicitlyStatic,
@@ -527,14 +527,14 @@ final class SourceIndexer {
     private static void writeMembers(SymbolDb db, Decl d, TypeNames names) {
         boolean inInterface = isInterfaceLike(d);
         if (d.typeParams.stream().anyMatch(p -> !p.bounds().isEmpty())) {
-            db.updateTypeParams(d.id, printTypeParams(d.typeParams, names, d.enclosing, d.typeVars));
+            db.updateTypeParams(d.id, printTypeParams(d.typeParams, names, d.kakomu, d.typeVars));
         }
 
         // フィールド
         for (Field f : d.fields) {
             boolean constant = inInterface || f.kind().equals("ENUM_CONSTANT");
             db.insertField(d.id, new FieldInfo(d.fqn, f.kind(), f.name(),
-                    f.type().resolve(names, d.enclosing, d.typeVars),
+                    f.type().resolve(names, d.kakomu, d.typeVars),
                     constant ? "public" : SourceShapes.access(f.mods()),
                     constant || f.mods().contains("static"), constant || f.mods().contains("final"), f.line()));
         }
@@ -549,7 +549,7 @@ final class SourceIndexer {
             }
             List<String> params = new ArrayList<>();
             for (Parameter p : m.params()) {
-                params.add(p.type().resolve(names, d.enclosing, typeVars));
+                params.add(p.type().resolve(names, d.kakomu, typeVars));
             }
             boolean varargs = !m.params().isEmpty() && m.params().get(m.params().size() - 1).varargs();
             String access = inInterface && !m.mods().contains("private") ? "public" : SourceShapes.access(m.mods());
@@ -559,8 +559,8 @@ final class SourceIndexer {
             boolean isAbstract = m.mods().contains("abstract") || (inInterface && !m.hasBody());
             db.insertMethod(d.id, new MethodInfo(d.fqn, m.constructor() ? "CONSTRUCTOR" : "METHOD",
                     m.constructor() ? d.simpleName : m.name(), params,
-                    m.constructor() ? null : m.returnType().resolve(names, d.enclosing, typeVars),
-                    printTypeParams(m.typeParams(), names, d.enclosing, typeVars), access,
+                    m.constructor() ? null : m.returnType().resolve(names, d.kakomu, typeVars),
+                    printTypeParams(m.typeParams(), names, d.kakomu, typeVars), access,
                     m.mods().contains("static"), isAbstract, varargs, m.line()));
         }
 
@@ -580,7 +580,7 @@ final class SourceIndexer {
         }
         List<String> componentTypes = new ArrayList<>();
         for (Parameter c : d.recordComponents) {
-            String type = c.type().resolve(names, d.enclosing, d.typeVars);
+            String type = c.type().resolve(names, d.kakomu, d.typeVars);
             componentTypes.add(type);
             db.insertField(d.id, new FieldInfo(d.fqn, "FIELD", c.name(), type, "private", false, true, d.line));
             boolean declared = d.methods.stream()
@@ -616,7 +616,7 @@ final class SourceIndexer {
     private static void relation(SymbolDb db, Decl d, TypeNames names, String relation, List<RawType> types) {
         // 親の型の名前は、この型の「外側」から見て解決する（自分の入れ子型は親の名前に使えるが、
         // 親をたどって探すと循環するため、囲んでいる型のうち自分を除いたものを渡す）
-        List<String> outer = d.enclosing.subList(1, d.enclosing.size());
+        List<String> outer = d.kakomu.subList(1, d.kakomu.size());
         for (RawType t : types) {
             db.insertRelation(d.id, new TypeRelation(relation, t.resolve(names, outer, d.typeVars)));
         }

@@ -88,7 +88,7 @@ public final class Regions {
     }
 
     /** 内部用。ほかの領域の中に入っているものを除く。入力は開始行の順。 */
-    public static List<Region> outermost(List<Region> sorted) {
+    public static List<Region> ichibanSoto(List<Region> sorted) {
         List<Region> result = new ArrayList<>();
         int end = -1;
         for (Region r : sorted) {

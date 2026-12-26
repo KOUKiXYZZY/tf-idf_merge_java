@@ -35,11 +35,11 @@ public final class Declarations {
      * whole で広げずに、渡されたノードをそのまま宣言の全体として扱う（ローカルの型など、whole では外側まで広がるもの向け）。
      */
     public static void removeRange(JavaSource source, Rewriter rw, ParserRuleContext declaration) {
-        rw.delete(removalStart(source, declaration), declaration.getStop().getTokenIndex());
+        rw.delete(kesuHajime(source, declaration), declaration.getStop().getTokenIndex());
     }
 
     /** 内部用。removeRange で消す範囲の最初のトークン。直前に「改行を含む空白」があればそれ、なければ宣言の最初のトークン。 */
-    public static int removalStart(JavaSource source, ParserRuleContext declaration) {
+    public static int kesuHajime(JavaSource source, ParserRuleContext declaration) {
         int start = declaration.getStart().getTokenIndex();
         int from = start;
         // 直前の隠しトークンのうち、最初の「改行を含む空白」から後ろを一緒に消す
@@ -63,7 +63,7 @@ public final class Declarations {
     }
 
     /** このメンバーを直接囲んでいる型の宣言。無名クラスのメンバーなら null。 */
-    static ParserRuleContext enclosingType(ParserRuleContext context) {
+    static ParserRuleContext kakomuType(ParserRuleContext context) {
         for (ParserRuleContext p = context.getParent(); p != null; p = p.getParent()) {
             if (isType(p)) {
                 return p;
@@ -227,7 +227,7 @@ public final class Declarations {
 
     /** メンバーを囲んでいる型の、外側からの名前の並び。無名クラス・ローカルクラスのメンバーなら null。 */
     static String memberPath(ParserRuleContext member) {
-        ParserRuleContext type = enclosingType(member);
+        ParserRuleContext type = kakomuType(member);
         if (type == null) {
             return null;
         }

@@ -78,7 +78,7 @@ public final class Node {
      * ファイル全体のノードなら CompilationUnit。
      */
     public AstNode ast() {
-        return source.astTree().enclosing(context);
+        return source.astTree().kakomu(context);
     }
 
     /**

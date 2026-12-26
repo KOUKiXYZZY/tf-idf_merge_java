@@ -61,7 +61,7 @@ public final class FieldEdit {
 
     /** この宣言の構文のクラス。 */
     public FieldDecl ast() {
-        return (FieldDecl) source.astTree().enclosing(context);
+        return (FieldDecl) source.astTree().kakomu(context);
     }
 
     /** 元の記述の行番号（1 始まり）。 */
