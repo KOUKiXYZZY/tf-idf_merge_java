@@ -679,7 +679,7 @@ public final class JavaSource {
         rw.insertBefore(p, text + nl + (p == rbrace ? base : indent));
     }
 
-    static String enclosingClassName(ParserRuleContext context) {
+    static String kakomuClassName(ParserRuleContext context) {
         for (ParserRuleContext p = context.getParent(); p != null; p = p.getParent()) {
             if (p instanceof JavaParser.ClassDeclarationContext) {
                 JavaParser.ClassDeclarationContext c = (JavaParser.ClassDeclarationContext) p;

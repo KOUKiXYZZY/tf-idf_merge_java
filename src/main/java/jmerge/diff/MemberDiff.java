@@ -156,11 +156,11 @@ public final class MemberDiff {
     }
 
     /** right で、対になる相手がなかった印。領域としては扱わない。 */
-    public List<Marker> unmatchedMarkers() {
+    public List<Marker> aiteNashiMarkers() {
         return Compat.copyOf(rightRegions.unmatched);
     }
 
-    public List<Marker> leftUnmatchedMarkers() {
+    public List<Marker> leftAiteNashiMarkers() {
         return Compat.copyOf(leftRegions.unmatched);
     }
 

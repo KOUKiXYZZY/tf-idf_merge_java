@@ -160,10 +160,10 @@ public final class AstTests {
         literal("class A { String s = \"\"\"\n  t\n  \"\"\"; }", "class A { String s = \"\"\"\n  t\n  \"\"\"; }", "TEXT_BLOCK");
 
         This th = first(This.class, E("this"), "this");
-        read("n.qualifier()", "null", () -> th.qualifier());
+        read("n.maeNoKata()", "null", () -> th.maeNoKata());
         read("n.text()", "this", () -> th.text());
         This outer = first(This.class, E("Outer.this"), "Outer.this");
-        read("n.qualifier()", "Outer", () -> outer.qualifier());
+        read("n.maeNoKata()", "Outer", () -> outer.maeNoKata());
         read("n.text()", "Outer.this", () -> outer.text());
 
         Super sup = first(Super.class, E("super.foo()"), "super.foo()");
@@ -184,17 +184,17 @@ public final class AstTests {
     private static void calls() {
         FieldAccess f1 = first(FieldAccess.class, E("a.b.c"), "a.b.c");
         read("n.name()", "c", () -> f1.name());
-        read("n.scope()", "a.b", () -> f1.scope());
-        read("kind(n.scope())", "FieldAccess", () -> kind(f1.scope()));
+        read("n.maeNoShiki()", "a.b", () -> f1.maeNoShiki());
+        read("kind(n.maeNoShiki())", "FieldAccess", () -> kind(f1.maeNoShiki()));
         read("n.isQualifiedSuper()", "false", () -> f1.isQualifiedSuper());
         FieldAccess f2 = first(FieldAccess.class, S("super.x = 1;"), "super.x = 1;");
         read("n.name()", "x", () -> f2.name());
-        read("kind(n.scope())", "Super", () -> kind(f2.scope()));
+        read("kind(n.maeNoShiki())", "Super", () -> kind(f2.maeNoShiki()));
         read("n.isQualifiedSuper()", "false", () -> f2.isQualifiedSuper());
         FieldAccess f3 = first(FieldAccess.class, S("A.super.x = 1;"), "A.super.x = 1;");
         read("n.text()", "A.super.x", () -> f3.text());
         read("n.name()", "x", () -> f3.name());
-        read("n.scope()", "A", () -> f3.scope());
+        read("n.maeNoShiki()", "A", () -> f3.maeNoShiki());
         read("n.isQualifiedSuper()", "true", () -> f3.isQualifiedSuper());
 
         ArrayAccess aa = first(ArrayAccess.class, E("a[i][j]"), "a[i][j]");
@@ -204,35 +204,35 @@ public final class AstTests {
 
         MethodCall m1 = first(MethodCall.class, E("foo(1)"), "foo(1)");
         read("n.name()", "foo", () -> m1.name());
-        read("n.receiver()", "null", () -> m1.receiver());
+        read("n.yobidashiMoto()", "null", () -> m1.yobidashiMoto());
         read("n.arguments()", "1", () -> m1.arguments());
         read("n.isQualifiedSuper()", "false", () -> m1.isQualifiedSuper());
         MethodCall m2 = first(MethodCall.class, E("obj.bar(2, y)"), "obj.bar(2, y)");
         read("n.name()", "bar", () -> m2.name());
-        read("n.receiver()", "obj", () -> m2.receiver());
+        read("n.yobidashiMoto()", "obj", () -> m2.yobidashiMoto());
         read("n.arguments()", "2 ~ y", () -> m2.arguments());
         read("n.text()", "obj.bar(2, y)", () -> m2.text());
         MethodCall m3 = first(MethodCall.class, E("a.a.bar()"), "a.a.bar()");
-        read("n.receiver()", "a.a", () -> m3.receiver());
-        read("kind(n.receiver())", "FieldAccess", () -> kind(m3.receiver()));
+        read("n.yobidashiMoto()", "a.a", () -> m3.yobidashiMoto());
+        read("kind(n.yobidashiMoto())", "FieldAccess", () -> kind(m3.yobidashiMoto()));
         read("n.arguments()", "", () -> m3.arguments());
         MethodCall m4 = first(MethodCall.class, E("super.foo()"), "super.foo()");
-        read("kind(n.receiver())", "Super", () -> kind(m4.receiver()));
+        read("kind(n.yobidashiMoto())", "Super", () -> kind(m4.yobidashiMoto()));
         MethodCall m5 = first(MethodCall.class, E("A.super.foo(1)"), "A.super.foo(1)");
         read("n.name()", "foo", () -> m5.name());
-        read("n.receiver()", "A", () -> m5.receiver());
+        read("n.yobidashiMoto()", "A", () -> m5.yobidashiMoto());
         read("n.isQualifiedSuper()", "true", () -> m5.isQualifiedSuper());
         read("n.arguments()", "1", () -> m5.arguments());
         MethodCall m6 = first(MethodCall.class, E("obj.<T>foo(1)"), "obj.<T>foo(1)");
         read("n.name()", "foo", () -> m6.name());
-        read("n.receiver()", "obj", () -> m6.receiver());
+        read("n.yobidashiMoto()", "obj", () -> m6.yobidashiMoto());
         read("n.arguments()", "1", () -> m6.arguments());
         MethodCall m7 = first(MethodCall.class, E("super.<T>foo(1)"), "super.<T>foo(1)");
         read("n.name()", "foo", () -> m7.name());
-        read("kind(n.receiver())", "Super", () -> kind(m7.receiver()));
+        read("kind(n.yobidashiMoto())", "Super", () -> kind(m7.yobidashiMoto()));
         MethodCall m8 = first(MethodCall.class, S("<T>foo(1);"), "<T>foo(1);");
         read("n.name()", "foo", () -> m8.name());
-        read("n.receiver()", "null", () -> m8.receiver());
+        read("n.yobidashiMoto()", "null", () -> m8.yobidashiMoto());
         read("n.text()", "<T>foo(1)", () -> m8.text());
 
         String src1 = "class A { A() { this(1); } }";
@@ -290,7 +290,7 @@ public final class AstTests {
         }
         {
             MethodCall n = first(MethodCall.class, E("new C().go()"), "new C().go()");
-            read("kind(n.receiver())", "ObjectCreation", () -> kind(n.receiver()));
+            read("kind(n.yobidashiMoto())", "ObjectCreation", () -> kind(n.yobidashiMoto()));
         }
         {
             JavaSource s = group(ArrayCreation.class, E("new int[3][]"), "new int[3][]");
@@ -475,23 +475,23 @@ public final class AstTests {
         }
         {
             MethodReference n = first(MethodReference.class, E("String::valueOf"), "String::valueOf");
-            read("kind(n.scope())", "Name", () -> kind(n.scope()));
-            read("n.scope()", "String", () -> n.scope());
+            read("kind(n.maeNoShiki())", "Name", () -> kind(n.maeNoShiki()));
+            read("n.maeNoShiki()", "String", () -> n.maeNoShiki());
             read("n.name()", "valueOf", () -> n.name());
             read("n.typeArguments()", "", () -> n.typeArguments());
         }
         {
             MethodReference n = first(MethodReference.class, E("int[]::new"), "int[]::new");
-            read("kind(n.scope())", "Type", () -> kind(n.scope()));
+            read("kind(n.maeNoShiki())", "Type", () -> kind(n.maeNoShiki()));
             read("n.name()", "new", () -> n.name());
         }
         {
             MethodReference n = first(MethodReference.class, E("ArrayList::new"), "ArrayList::new");
-            read("kind(n.scope())", "Type", () -> kind(n.scope()));
+            read("kind(n.maeNoShiki())", "Type", () -> kind(n.maeNoShiki()));
         }
         {
             MethodReference n = first(MethodReference.class, E("this::<T>foo"), "this::<T>foo");
-            read("kind(n.scope())", "This", () -> kind(n.scope()));
+            read("kind(n.maeNoShiki())", "This", () -> kind(n.maeNoShiki()));
             read("n.name()", "foo", () -> n.name());
             read("n.typeArguments()", "T", () -> n.typeArguments());
         }
@@ -771,7 +771,7 @@ public final class AstTests {
             ForEach n = first(s, ForEach.class);
             read("n.variableName()", "e", () -> n.variableName());
             read("n.variableType().name()", "String", () -> n.variableType().name());
-            read("n.iterable()", "xs", () -> n.iterable());
+            read("n.kurikaesuShiki()", "xs", () -> n.kurikaesuShiki());
             read("n.body()", "foo();", () -> n.body());
             read("s.find(For.class)", "", () -> s.find(For.class));
         }
@@ -834,7 +834,7 @@ public final class AstTests {
         {
             String statement = "switch (v) { case 1: case 2: foo(); break; default: bar(); }";
             Switch n = first(Switch.class, S(statement), statement);
-            read("n.selector()", "v", () -> n.selector());
+            read("n.wakeruShiki()", "v", () -> n.wakeruShiki());
             read("n.cases().size()", "2", () -> n.cases().size());
             read("n.cases().get(0).labels()", "1 ~ 2", () -> n.cases().get(0).labels());
             read("n.cases().get(0).isDefault()", "false", () -> n.cases().get(0).isDefault());
@@ -906,7 +906,7 @@ public final class AstTests {
             String member = "int t() { return switch (v) { case 1 -> 2; default -> { yield 3; } }; }";
             JavaSource s = group(SwitchExpression.class, C(member), member);
             SwitchExpression n = first(s, SwitchExpression.class);
-            read("n.selector()", "v", () -> n.selector());
+            read("n.wakeruShiki()", "v", () -> n.wakeruShiki());
             read("n.cases().size()", "2", () -> n.cases().size());
             read("kinds(n.cases().get(0).statements())", "ExpressionStatement",
                     () -> kinds(n.cases().get(0).statements()));

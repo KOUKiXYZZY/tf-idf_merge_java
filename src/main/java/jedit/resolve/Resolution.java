@@ -33,7 +33,7 @@ public final class Resolution {
     static class Call {
         ResolvedMethod target;
         JavaType type;
-        JavaType receiver;
+        JavaType yobidashiMoto;
         String reason;
         int line;
         String text;
@@ -62,7 +62,7 @@ public final class Resolution {
     /** 呼び出しの受け手の型。受け手を書いていない呼び出しでは、メソッドが見つかったクラス。 */
     public String receiverType(CallEdit call) {
         Call c = calls.get(call.context());
-        return c == null ? null : print(c.receiver());
+        return c == null ? null : print(c.yobidashiMoto());
     }
 
     /** 解決できなかった理由。解決できていれば null。 */

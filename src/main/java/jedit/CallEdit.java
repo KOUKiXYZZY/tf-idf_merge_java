@@ -51,8 +51,8 @@ public final class CallEdit {
     }
 
     /** この呼び出しを囲んでいるクラス（インターフェース、enum、record）の名前。なければ空文字列。 */
-    public String enclosingClassName() {
-        return JavaSource.enclosingClassName(context);
+    public String kakomuClassName() {
+        return JavaSource.kakomuClassName(context);
     }
 
     /** 元の記述。 */

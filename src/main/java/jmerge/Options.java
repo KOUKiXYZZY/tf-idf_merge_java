@@ -59,12 +59,12 @@ public final class Options {
      * 手動マージの調査のしきい値。どちらの類似度も lowScore 未満なら NEITHER、
      * 差が margin 未満なら UNCLEAR（既定 0.2 と 0.1）。
      */
-    public Options thresholds(double lowScore, double margin) {
+    public Options shikiichi(double lowScore, double margin) {
         return new Options(algorithm, context, leftName, rightName, lowScore, margin, comments);
     }
 
     /** 類似度の語に、コメントの中の単語を含めるか（既定は含めない）。 */
-    public Options commentsAsTerms(boolean include) {
+    public Options commentMoFukumu(boolean include) {
         return new Options(algorithm, context, leftName, rightName, lowScore, margin, include);
     }
 }

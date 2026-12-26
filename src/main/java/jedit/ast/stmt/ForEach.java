@@ -23,7 +23,7 @@ public final class ForEach extends Statement {
     }
 
     /** 繰り返す対象の式（: の後ろ）。 */
-    public Expression iterable() {
+    public Expression kurikaesuShiki() {
         return part(control().expression(), Expression.class);
     }
 

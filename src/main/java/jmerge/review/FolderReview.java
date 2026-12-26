@@ -156,13 +156,13 @@ public final class FolderReview {
                 members++;
                 for (HunkChoice h : m.hunks()) {
                     hunks++;
-                    if (h.widened()) {
+                    if (h.hirogeta()) {
                         widened++;
                     }
-                    if (h.choice() == Choice.UNCLEAR || h.choice() == Choice.NEITHER || h.widened()) {
+                    if (h.choice() == Choice.UNCLEAR || h.choice() == Choice.NEITHER || h.hirogeta()) {
                         toLook.add(String.format(Locale.ROOT, "  %s:%d  %s  %s%s  left=%.2f right=%.2f",
                                 f.merged().getFileName(), h.mergedLine(), m.key(), h.choice(),
-                                h.widened() ? "（範囲を広げて比較）" : "", h.leftScore(), h.rightScore()));
+                                h.hirogeta() ? "（範囲を広げて比較）" : "", h.leftScore(), h.rightScore()));
                     }
                 }
             }
@@ -198,10 +198,10 @@ public final class FolderReview {
                             .append(h.rightLine()).append(',').append(h.mergedLine()).append(',').append(h.choice())
                             .append(',').append(h.exact() == null ? "" : h.exact()).append(',')
                             .append(String.format(Locale.ROOT, "%.4f,%.4f", h.leftScore(), h.rightScore()))
-                            .append(',').append(h.widened()).append(",\n");
+                            .append(',').append(h.hirogeta()).append(",\n");
                 }
             }
-            for (String key : f.review().missingInMerged()) {
+            for (String key : f.review().mergedNiNai()) {
                 sb.append(file).append(',').append(quote(key)).append(",,,,,,,,,").append(quote("マージした結果にない"))
                         .append('\n');
             }
@@ -303,7 +303,7 @@ public final class FolderReview {
             System.exit(2);
         }
         FolderReview review = of(java.nio.file.Paths.get(paths.get(0)), java.nio.file.Paths.get(paths.get(1)), java.nio.file.Paths.get(paths.get(2)),
-                Options.defaults().thresholds(low, margin).commentsAsTerms(comments), charset);
+                Options.defaults().shikiichi(low, margin).commentMoFukumu(comments), charset);
         Compat.utf8(System.out).print(review.report());
         if (csv != null) {
             Compat.writeString(csv, "﻿" + review.csv(), StandardCharsets.UTF_8); // Excel で開けるよう BOM つき

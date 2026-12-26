@@ -25,8 +25,8 @@ public final class MethodCall extends Expression {
     }
 
     /** . の前の式（{@code obj.foo()} の {@code obj}）。. のない呼び出しなら null。{@code A.super.foo()} なら {@code A}。 */
-    public Expression receiver() {
-        return part(AstExpressions.scope(context), Expression.class);
+    public Expression yobidashiMoto() {
+        return part(AstExpressions.maeNoShiki(context), Expression.class);
     }
 
     public List<Expression> arguments() {
@@ -61,7 +61,7 @@ public final class MethodCall extends Expression {
         return null;
     }
 
-    /** {@code A.super.foo()} の形か。そのとき receiver() は {@code A}。 */
+    /** {@code A.super.foo()} の形か。そのとき yobidashiMoto() は {@code A}。 */
     public boolean isQualifiedSuper() {
         return AstExpressions.isQualifiedSuper(context);
     }

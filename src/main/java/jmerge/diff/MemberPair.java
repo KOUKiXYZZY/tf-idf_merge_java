@@ -201,7 +201,7 @@ public final class MemberPair {
      *
      * @throws IllegalArgumentException コメントとして読めないとき（このとき left も採用しない）
      */
-    public void takeLeftBeforeComment(String text) {
+    public void takeLeftCommentTsuki(String text) {
         comment(text); // 先に確かめる
         takeLeft();
     }
@@ -212,7 +212,7 @@ public final class MemberPair {
      * @throws IllegalStateException right にないメンバー（LEFT_ONLY）のとき
      * @throws IllegalArgumentException コメントとして読めないとき
      */
-    public void takeRightBeforeComment(String text) {
+    public void takeRightCommentTsuki(String text) {
         if (right == null) {
             throw new IllegalStateException("nothing to keep: " + key() + " is not in the right source");
         }
@@ -231,7 +231,7 @@ public final class MemberPair {
     }
 
     /**
-     * left を採ったとき（または takeRightBeforeComment で right を残したとき）に、結果のメンバーの上
+     * left を採ったとき（または takeRightCommentTsuki で right を残したとき）に、結果のメンバーの上
      * （そのメンバーに付いているコメントよりも上）に書くコメントを決める。
      * takeLeft() の前でも後でも呼べる。それ以外の場合（drop、操作なし）は書かれない。
      * 行ごとに、// で始まっていなければ頭に // を付ける。全体が ブロックコメント（/* ... *&#47;）ならそのまま使う。
@@ -282,7 +282,7 @@ public final class MemberPair {
         return comment;
     }
 
-    /** takeLeft() / drop() / takeRightBeforeComment() を取り消して、right のままにする。 */
+    /** takeLeft() / drop() / takeRightCommentTsuki() を取り消して、right のままにする。 */
     public void keepRight() {
         action = Action.NONE;
         notes = Compat.listOf();

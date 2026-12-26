@@ -96,7 +96,7 @@ public final class Node {
      * フィールドの初期値や初期化子の中など、メソッドの外なら null。
      * 無名クラスのメソッドの中なら、そのメソッド。ラムダ式の中なら、ラムダ式を書いたメソッド。
      */
-    public MethodEdit enclosingMethod() {
+    public MethodEdit kakomuMethod() {
         for (ParserRuleContext p = context.getParent(); p != null; p = p.getParent()) {
             MethodEdit m = source.methodAt(p);
             if (m != null) {
@@ -111,7 +111,7 @@ public final class Node {
      * （クラス、インターフェース、enum、record のどれか。is(...) で見分けられる）。なければ null。
      * 無名クラスの中なら、外側の名前のあるクラス。メソッドの中で宣言したクラスの中なら、そのクラス。
      */
-    public Node enclosingClass() {
+    public Node kakomuClass() {
         for (ParserRuleContext p = context.getParent(); p != null; p = p.getParent()) {
             if (Declarations.isType(p)) {
                 return source.node(p);
@@ -120,13 +120,13 @@ public final class Node {
         return null;
     }
 
-    /** enclosingClass() の名前。なければ空文字列（MethodEdit などの enclosingClassName() と同じ）。 */
-    public String enclosingClassName() {
-        return JavaSource.enclosingClassName(context);
+    /** kakomuClass() の名前。なければ空文字列（MethodEdit などの kakomuClassName() と同じ）。 */
+    public String kakomuClassName() {
+        return JavaSource.kakomuClassName(context);
     }
 
     /** 指定した種類の、最も近い祖先。なければ null。 */
-    public Node ancestor(Class<? extends ParserRuleContext> kind) {
+    public Node senzo(Class<? extends ParserRuleContext> kind) {
         for (ParserRuleContext p = context.getParent(); p != null; p = p.getParent()) {
             if (kind.isInstance(p)) {
                 return source.node(p);

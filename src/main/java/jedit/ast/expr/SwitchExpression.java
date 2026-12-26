@@ -15,7 +15,7 @@ public final class SwitchExpression extends Expression {
     }
 
     /** かっこの中の、分ける元の式。 */
-    public Expression selector() {
+    public Expression wakeruShiki() {
         return part(switchExpression().expression(), Expression.class);
     }
 

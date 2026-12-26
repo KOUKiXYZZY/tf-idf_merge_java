@@ -12,7 +12,7 @@ import jedit.ast.stmt.If;
 
 ```java
 for (MethodCall c : src.find(MethodCall.class, x -> x.name().equals("wrap"))) {
-    Expression r = c.receiver();                  // a.a.wrap(x) なら a.a。なければ null
+    Expression r = c.yobidashiMoto();             // a.a.wrap(x) なら a.a。なければ null
     if (c.statement() != null) {
         c.statement().remove();                   // wrap(x); のような文は行ごと消す
     } else {
@@ -110,7 +110,7 @@ for (MethodCall c : src.find(MethodCall.class, x -> x.name().equals("calc"))) {
 
 | 書き方 | ノードがないもの | 返し方 |
 |---|---|---|
-| `A.super.foo()`、`A.super.x` | `A.super` | `receiver()` は `A` で、`isQualifiedSuper()` が true |
+| `A.super.foo()`、`A.super.x` | `A.super` | `yobidashiMoto()` は `A` で、`isQualifiedSuper()` が true |
 | `outer.new D()` | 型の記述 | `type()` は null で、`typeName()` が `D` |
 | `x instanceof String s` | 型（`String s` が 1 つの型として読まれる） | `type()` は null で、`pattern()` が `MatchPattern` を返す（その `type()` も null） |
 | 古い形の `case String s:` | パターン | `labels()` に `Type` が入り、変数名は `variableName()` |

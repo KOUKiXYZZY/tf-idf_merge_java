@@ -26,24 +26,24 @@ for (MethodEdit m : src.methods()) {
 
 ```java
 for (CallEdit c : src.calls("put")) {
-    MethodEdit owner = c.node().enclosingMethod();   // 囲んでいるメソッドかコンストラクタ。メソッドの外なら null
+    MethodEdit owner = c.node().kakomuMethod();      // 囲んでいるメソッドかコンストラクタ。メソッドの外なら null
     if (owner != null) {
         owner.name();        // run
         owner.signature();   // run(int)。コンストラクタは <init>(int)
     }
 
-    Node cls = c.node().enclosingClass();               // class / interface / enum / record の宣言。なければ null
-    c.node().enclosingClassName();                      // In（なければ空文字列）
+    Node cls = c.node().kakomuClass();                  // class / interface / enum / record の宣言。なければ null
+    c.node().kakomuClassName();                         // In（なければ空文字列）
     cls.is(JavaParser.InterfaceDeclarationContext.class);   // 種類を見分ける
-    cls.enclosingClass();                               // もう 1 つ外側のクラス
+    cls.kakomuClass();                                  // もう 1 つ外側のクラス
 }
-src.ifs().list().get(0).enclosingMethod();           // if 文などのノードからも同じ
+src.ifs().list().get(0).kakomuMethod();              // if 文などのノードからも同じ
 ```
 
-- `enclosingMethod()` は、いちばん近いメソッド。無名クラスのメソッドの中ならそのメソッドで、
-  その外側は `owner.node().enclosingMethod()` でたどる。ラムダ式の中なら、ラムダ式を書いたメソッド。
+- `kakomuMethod()` は、いちばん近いメソッド。無名クラスのメソッドの中ならそのメソッドで、
+  その外側は `owner.node().kakomuMethod()` でたどる。ラムダ式の中なら、ラムダ式を書いたメソッド。
   フィールドの初期値や初期化子の中は null。
-- `enclosingClass()` は、いちばん近い名前のある型。無名クラスの中なら外側の名前のあるクラス、
+- `kakomuClass()` は、いちばん近い名前のある型。無名クラスの中なら外側の名前のあるクラス、
   メソッドの中で宣言したクラスの中ならそのクラス。注釈型（`@interface`）は対象外。
 
 ## ノードで探して書き換える
@@ -62,11 +62,11 @@ for (Node s : m.statements()) {                        // 本体の文すべて�
 // 式だけ差し替える
 m.findAll(JavaParser.ExpressionContext.class, n -> n.text().equals("a + b")).forEach(n -> n.replace("a - b"));
 // 呼び出しを含む文ごと消す
-src.calls("debug").forEach(c -> c.node().ancestor(JavaParser.BlockStatementContext.class).remove());
+src.calls("debug").forEach(c -> c.node().senzo(JavaParser.BlockStatementContext.class).remove());
 ```
 
 ファイル全体から探すなら `src.findAll(種類)` / `findAll(種類, 条件)`、メソッドの中だけなら `m.findAll(...)` / `m.statements()`。
-`Node` からは `findAll`、`statements()`、`parent()`、`children()`、`ancestor(種類)` でたどれる。`text()` は元の記述、`line()` は行番号。
+`Node` からは `findAll`、`statements()`、`parent()`、`children()`、`senzo(種類)` でたどれる。`text()` は元の記述、`line()` は行番号。
 
 種類は ANTLR の文法の型（`jedit.parser.JavaParser` の `StatementContext`、`ExpressionContext`、`MethodCallContext` など）。
 `int x = 1;` のようなローカル変数の宣言は `StatementContext` ではないので、文を全部拾うときは `statements()`（`BlockStatementContext`）を使う。

@@ -19,7 +19,7 @@ public final class Switch extends Statement {
     }
 
     /** かっこの中の、分ける元の式。 */
-    public Expression selector() {
+    public Expression wakeruShiki() {
         JavaParser.SwitchExpressionContext e = statementContext().switchExpression();
         return part(e != null ? e.expression() : statementContext().expression(0), Expression.class);
     }

@@ -11,7 +11,7 @@ public final class This extends Expression {
     }
 
     /** {@code Outer.this} の {@code Outer}。ただの {@code this} なら null。 */
-    public Expression qualifier() {
-        return part(AstExpressions.scope(context), Expression.class);
+    public Expression maeNoKata() {
+        return part(AstExpressions.maeNoShiki(context), Expression.class);
     }
 }

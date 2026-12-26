@@ -43,7 +43,7 @@ public final class ObjectCreation extends Expression {
 
     /** {@code outer.new D()} の {@code outer}。ほかの形なら null。 */
     public Expression outer() {
-        return part(AstExpressions.scope(context), Expression.class);
+        return part(AstExpressions.maeNoShiki(context), Expression.class);
     }
 
     /** 無名クラスの本体（{@code { ... }}）があるか。 */

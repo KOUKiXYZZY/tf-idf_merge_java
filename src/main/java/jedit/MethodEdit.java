@@ -110,8 +110,8 @@ public final class MethodEdit {
     }
 
     /** このメソッドを囲んでいるクラス（インターフェース、enum、record）の名前。 */
-    public String enclosingClassName() {
-        return JavaSource.enclosingClassName(context);
+    public String kakomuClassName() {
+        return JavaSource.kakomuClassName(context);
     }
 
     /** 元の記述（戻り値の型から本体の終わりまで。修飾子は含まない）。 */

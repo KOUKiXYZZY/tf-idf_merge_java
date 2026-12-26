@@ -33,7 +33,7 @@ Files.write(Paths.get("Foo.java"), src.text().getBytes(StandardCharsets.UTF_8));
 | メソッド呼び出し | `src.calls()`、`src.calls("名前")` | `rename`、`addArgument`、`removeArgument` |
 | `new` による生成 | `src.creations("クラス名")` | `addArgument`、`removeArgument` |
 
-絞り込みには `name()`、`parameterCount()` / `argumentCount()`、`enclosingClassName()`、`text()`、`line()` が使える。
+絞り込みには `name()`、`parameterCount()` / `argumentCount()`、`kakomuClassName()`、`text()`、`line()` が使える。
 
 ## 動作の仕様
 
@@ -47,7 +47,7 @@ Files.write(Paths.get("Foo.java"), src.text().getBytes(StandardCharsets.UTF_8));
 
 | やりたいこと | 入口 | 詳しい説明 |
 |---|---|---|
-| 引数や戻り値の型、囲んでいるメソッドやクラスを読む | `c.arguments()`、`m.returnType()`、`node.enclosingMethod()` | [docs/edit.md](docs/edit.md) |
+| 引数や戻り値の型、囲んでいるメソッドやクラスを読む | `c.arguments()`、`m.returnType()`、`node.kakomuMethod()` | [docs/edit.md](docs/edit.md) |
 | 構文をクラス（`MethodCall`、`If` など）で読んで書き換える | `src.find(MethodCall.class)` | [docs/ast.md](docs/ast.md) |
 | 構文木のノードを自由に探して書き換える | `src.findAll(種類)`、`m.statements()` | [docs/edit.md](docs/edit.md) |
 | if / while / for を条件で選んで消す | `src.ifs().condition("DEBUG").remove()` | [docs/edit.md](docs/edit.md) |
@@ -63,7 +63,7 @@ Files.write(Paths.get("Foo.java"), src.text().getBytes(StandardCharsets.UTF_8));
 
 ```java
 for (MethodCall c : src.find(MethodCall.class, x -> x.name().equals("wrap"))) {
-    Expression r = c.receiver();                  // a.a.wrap(x) なら a.a。なければ null
+    Expression r = c.yobidashiMoto();             // a.a.wrap(x) なら a.a。なければ null
     if (c.statement() != null) {
         c.statement().remove();                   // wrap(x); のような文は行ごと消す
     } else {

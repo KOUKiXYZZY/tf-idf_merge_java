@@ -190,7 +190,7 @@ public final class EditTests {
         edit("filter by enclosing class", two,
                 two.replace("class B {\n    void calc(int a) {}", "class B {\n    void run(int a) {}"),
                 s -> s.methods("calc").stream()
-                        .filter(m -> m.enclosingClassName().equals("B"))
+                        .filter(m -> m.kakomuClassName().equals("B"))
                         .forEach(m -> m.rename("run")));
         edit("filter by parameter count", two,
                 two.replace("void calc(int a, int b) {}", "void calc(int a) {}"),
@@ -356,7 +356,7 @@ public final class EditTests {
         eq("field names", "[MAX, MIN]", s.fields("MIN").get(0).names().toString());
         eq("field text", "int MAX = 1, MIN = 0;", s.fields("MAX").get(0).text());
         eq("field line", "3", String.valueOf(s.fields("MAX").get(0).line()));
-        eq("field enclosing class", "A", s.fields("x").get(0).enclosingClassName());
+        eq("field enclosing class", "A", s.fields("x").get(0).kakomuClassName());
         eq("fields(name) no match", "0", String.valueOf(s.fields("local").size()));
         eq("interface constant is a field", "[K]",
                 JavaSource.parse("interface I { int K = 1; }").fields().get(0).names().toString());
@@ -673,8 +673,8 @@ public final class EditTests {
         eq("findAll with a condition", "1", String.valueOf(
                 s.findAll(JavaParser.ExpressionContext.class, n -> n.text().equals("a + b")).size()));
         Node sum = s.findAll(JavaParser.ExpressionContext.class, n -> n.text().equals("a + b")).get(0);
-        eq("ancestor", "true", String.valueOf(sum.ancestor(JavaParser.MethodDeclarationContext.class) == run.node()));
-        eq("ancestor that does not exist", "true", String.valueOf(sum.ancestor(JavaParser.LambdaExpressionContext.class) == null));
+        eq("ancestor", "true", String.valueOf(sum.senzo(JavaParser.MethodDeclarationContext.class) == run.node()));
+        eq("ancestor that does not exist", "true", String.valueOf(sum.senzo(JavaParser.LambdaExpressionContext.class) == null));
         eq("same node, same object", "true", String.valueOf(s.node(sum.context()) == sum));
         eq("is", "true", String.valueOf(sum.is(JavaParser.ExpressionContext.class) && !sum.is(JavaParser.StatementContext.class)));
         eq("parent and children", "true", String.valueOf(sum.parent().children().contains(sum)));
@@ -682,7 +682,7 @@ public final class EditTests {
                 stmt(s, "return").findAll(JavaParser.BlockStatementContext.class).size()));
         eq("statements of a node", "1", String.valueOf(stmt(s, "if").statements().size()));
         eq("call to node to statement", "log(1);",
-                s.calls("log").get(1).node().ancestor(JavaParser.BlockStatementContext.class).text());
+                s.calls("log").get(1).node().senzo(JavaParser.BlockStatementContext.class).text());
         eq("no edits: same string", "true", String.valueOf(s.text() == src));
         throwsEx("node of another source", IllegalArgumentException.class,
                 () -> JavaSource.parse(src).node(sum.context()));
@@ -751,7 +751,7 @@ public final class EditTests {
         edit("remove the last one in a line", "class A {\n    void f() { a(); b(); }\n}\n",
                 "class A {\n    void f() { a(); }\n}\n", x -> stmt(x, "b").remove());
         edit("remove the statement that holds a call", src, src.replace("        log(1);\n", ""),
-                x -> x.calls("log").get(1).node().ancestor(JavaParser.BlockStatementContext.class).remove());
+                x -> x.calls("log").get(1).node().senzo(JavaParser.BlockStatementContext.class).remove());
 
         edit("insert before and after, on new lines", src,
                 src.replace("        return total;", "        log(a);\n        log(b);\n        return total;")
@@ -1008,17 +1008,17 @@ public final class EditTests {
                 "inField=null, inInit=null, inCtor=A#<init>(), inRun=A#run(int), inAnon=A#run(), forEach=A#run(int), "
                         + "inLambda=A#run(int), inDefault=I#hello(), inGeneric=A#generic(T)",
                 src.calls().stream().map(c -> {
-                    MethodEdit m = c.node().enclosingMethod();
-                    return c.name() + "=" + (m == null ? "null" : m.enclosingClassName() + "#" + m.signature());
+                    MethodEdit m = c.node().kakomuMethod();
+                    return c.name() + "=" + (m == null ? "null" : m.kakomuClassName() + "#" + m.signature());
                 }).collect(java.util.stream.Collectors.joining(", ")));
-        MethodEdit anon = src.calls("inAnon").get(0).node().enclosingMethod();
+        MethodEdit anon = src.calls("inAnon").get(0).node().kakomuMethod();
         eq("the same MethodEdit as methods()", "true", String.valueOf(src.methods("run").contains(anon)
-                && src.calls("inCtor").get(0).node().enclosingMethod() == src.constructors().get(0)));
-        eq("from a method inside an anonymous class to the outer method", "run(int)", anon.node().enclosingMethod().signature());
+                && src.calls("inCtor").get(0).node().kakomuMethod() == src.constructors().get(0)));
+        eq("from a method inside an anonymous class to the outer method", "run(int)", anon.node().kakomuMethod().signature());
         eq("a method directly in a class has no enclosing method", "null",
-                String.valueOf(src.methods("generic").get(0).node().enclosingMethod()));
-        eq("statements know their method", "run(int)", src.ifs().list().get(0).enclosingMethod().signature());
-        src.calls("inRun").get(0).node().enclosingMethod().rename("start");
+                String.valueOf(src.methods("generic").get(0).node().kakomuMethod()));
+        eq("statements know their method", "run(int)", src.ifs().list().get(0).kakomuMethod().signature());
+        src.calls("inRun").get(0).node().kakomuMethod().rename("start");
         eq("the method found can be edited", "true", String.valueOf(src.text().contains("void start(int code)")));
     }
 
@@ -1041,23 +1041,23 @@ public final class EditTests {
                 + "    record R(int v) { int twice() { return inR(v); } }\n"
                 + "}\n");
         eq("enclosing class of each call", "inA=A, inAnon=A, inLocal=Local, inIn=In, inI=I, inE=E, inR=R",
-                src.calls().stream().map(c -> c.name() + "=" + c.node().enclosingClassName())
+                src.calls().stream().map(c -> c.name() + "=" + c.node().kakomuClassName())
                         .collect(java.util.stream.Collectors.joining(", ")));
-        eq("the same names as CallEdit.enclosingClassName()", "true",
-                String.valueOf(src.calls().stream().allMatch(c -> c.enclosingClassName().equals(c.node().enclosingClassName()))));
-        Node in = src.calls("inIn").get(0).node().enclosingClass();
+        eq("the same names as CallEdit.kakomuClassName()", "true",
+                String.valueOf(src.calls().stream().allMatch(c -> c.kakomuClassName().equals(c.node().kakomuClassName()))));
+        Node in = src.calls("inIn").get(0).node().kakomuClass();
         eq("the class node", "true", String.valueOf(in.is(JavaParser.ClassDeclarationContext.class)
                 && in.text().startsWith("class In {") && in.line() == 11));
         eq("kinds", "Interface Enum Record",
-                kind(src.calls("inI").get(0).node().enclosingClass()) + " " + kind(src.calls("inE").get(0).node().enclosingClass())
-                        + " " + kind(src.calls("inR").get(0).node().enclosingClass()));
+                kind(src.calls("inI").get(0).node().kakomuClass()) + " " + kind(src.calls("inE").get(0).node().kakomuClass())
+                        + " " + kind(src.calls("inR").get(0).node().kakomuClass()));
         eq("outward, one class at a time", "I In A null",
-                src.calls("inI").get(0).node().enclosingClassName() + " " + src.calls("inI").get(0).node().enclosingClass().enclosingClassName()
-                        + " " + in.enclosingClassName() + " " + in.enclosingClass().enclosingClass());
-        eq("outside any class", "null []", src.findAll(JavaParser.ImportDeclarationContext.class).get(0).enclosingClass()
-                + " [" + src.findAll(JavaParser.PackageDeclarationContext.class).get(0).enclosingClassName() + "]");
+                src.calls("inI").get(0).node().kakomuClassName() + " " + src.calls("inI").get(0).node().kakomuClass().kakomuClassName()
+                        + " " + in.kakomuClassName() + " " + in.kakomuClass().kakomuClass());
+        eq("outside any class", "null []", src.findAll(JavaParser.ImportDeclarationContext.class).get(0).kakomuClass()
+                + " [" + src.findAll(JavaParser.PackageDeclarationContext.class).get(0).kakomuClassName() + "]");
         eq("members of the class found", "f hello", in.findAll(JavaParser.MethodDeclarationContext.class).size() == 1
-                ? src.methods().stream().filter(m -> m.node().enclosingClass() == in || m.node().enclosingClass().enclosingClass() == in)
+                ? src.methods().stream().filter(m -> m.node().kakomuClass() == in || m.node().kakomuClass().kakomuClass() == in)
                         .map(MethodEdit::name).collect(java.util.stream.Collectors.joining(" ")) : "?");
     }
 

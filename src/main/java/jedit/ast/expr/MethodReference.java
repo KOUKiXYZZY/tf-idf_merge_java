@@ -17,7 +17,7 @@ public final class MethodReference extends Expression {
     }
 
     /** :: の前（Expression か Type）。 */
-    public AstNode scope() {
+    public AstNode maeNoShiki() {
         JavaParser.MethodReferenceExpressionContext m = reference();
         if (m.expression() != null) {
             return part(m.expression(), AstNode.class);

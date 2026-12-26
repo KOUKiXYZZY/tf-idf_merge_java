@@ -11,15 +11,15 @@ public final class FieldAccess extends Expression {
     }
 
     /** . の前の式（{@code a.b} の {@code a}）。{@code A.super.x} なら {@code A}。 */
-    public Expression scope() {
-        return part(AstExpressions.scope(context), Expression.class);
+    public Expression maeNoShiki() {
+        return part(AstExpressions.maeNoShiki(context), Expression.class);
     }
 
     public String name() {
         return AstExpressions.name(AstExpressions.invocation(context)).getText();
     }
 
-    /** {@code A.super.x} の形か。そのとき scope() は {@code A}。 */
+    /** {@code A.super.x} の形か。そのとき maeNoShiki() は {@code A}。 */
     public boolean isQualifiedSuper() {
         return AstExpressions.isQualifiedSuper(context);
     }

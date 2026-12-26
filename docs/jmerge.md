@@ -78,8 +78,8 @@ System.out.print(diff.report());
 | `unifiedDiff()` / `deltas()` | unified diff の文字列／java-diff-utils の `AbstractDelta` の一覧 |
 | `regions()` / `leftRegions()` | このメンバーの right 側／left 側にある禁止領域 |
 | `takeLeft()` | left の定義を採用する。right のメンバーをまるごと置き換える（LEFT_ONLY なら right へ追加する） |
-| `takeLeftBeforeComment(text)` | left の定義を採用し、そのメンバーの前（上の行）にコメントを書く |
-| `takeRightBeforeComment(text)` | right の定義をそのまま残し、そのメンバーの前（上の行）にコメントを書く |
+| `takeLeftCommentTsuki(text)` | left の定義を採用し、そのメンバーの前（上の行）にコメントを書く |
+| `takeRightCommentTsuki(text)` | right の定義をそのまま残し、そのメンバーの前（上の行）にコメントを書く |
 | `comment(text)` / `comment()` | left を採用したときに書くコメントを設定する／取得する |
 | `drop()` | right から削除する |
 | `keepRight()` | 呼んだ操作を取り消す |
@@ -102,7 +102,7 @@ System.out.print(diff.report());
 ### left を採用したとき
 
 ```java
-p.takeLeftBeforeComment("old から採用 2026-12-15");
+p.takeLeftCommentTsuki("old から採用 2026-12-15");
 ```
 
 結果では、採用したメンバーの上（そのメンバーに付いている Javadoc などよりも上）に、right のインデントと改行に合わせて書かれる。
@@ -123,16 +123,16 @@ p.takeLeftBeforeComment("old から採用 2026-12-15");
 ### right を残したとき
 
 ```java
-p.takeRightBeforeComment("new のまま（old の変更は不要）");
+p.takeRightCommentTsuki("new のまま（old の変更は不要）");
 ```
 
 right のメンバーの記述は変えず、その上にコメントだけを書く。`//` の付け方、ブロックコメント、インデント、
-読めない文字列のエラーは `takeLeftBeforeComment` と同じ。
+読めない文字列のエラーは `takeLeftCommentTsuki` と同じ。
 
 - right にないメンバー（`LEFT_ONLY`）に呼ぶと `IllegalStateException`。
 - メンバーの中の禁止領域は、right の記述の一部としてそのまま残る。
 - `SAME`（両方で同じ）や `RIGHT_ONLY` のメンバーにも使える。
-- あとから `takeLeftBeforeComment` を呼べば left を採用する側に変わる（最後に呼んだものが有効）。`keepRight()` で取り消す。
+- あとから `takeLeftCommentTsuki` を呼べば left を採用する側に変わる（最後に呼んだものが有効）。`keepRight()` で取り消す。
 - `report()` には `takeRight  コメント: // ...` として出る。
 
 ## マージの禁止領域
@@ -147,7 +147,7 @@ audit(a);
 
 - 種類は `ADD` / `MOD` / `DEL`。番号は `<` と `>` の間の任意の文字（英字・ハイフンなども可）。空白の入れ方は自由。
 - 同じ種類・同じ番号の「開始」と「終了」を対にする。入れ子にできる。
-  対にならないマーカーは領域にせず、`unmatchedMarkers()` と `report()` に出す。
+  対にならないマーカーは領域にせず、`aiteNashiMarkers()` と `report()` に出す。
 - マーカーになるのは行コメントだけ。文字列やブロックコメントの中に書かれたものはマーカーにしない。
 
 扱いは次の 2 つだけ。
@@ -195,7 +195,7 @@ void f() {                     right();               void f() {
 // ADD終了 <L>                                        // ADD終了 <L>
 ```
 
-- 開始マーカーは、メンバーに付いている Javadoc などや、`takeLeftBeforeComment` のコメントよりも上に書く。
+- 開始マーカーは、メンバーに付いている Javadoc などや、`takeLeftCommentTsuki` のコメントよりも上に書く。
 - 入れ子の領域は、外側から順に書く。left にしかないメンバーを追加するときも、同じように書く。
 - マーカーは `// ADD開始 <L>` の形にそろえて書く（left での空白の入れ方は引き継がない）。
 - right で、同じ種類・番号の領域が既にそのメンバーを囲んでいるときは、書かない（二重にしない）。
@@ -228,13 +228,13 @@ System.out.print(review.report());
 //   left:3 right:3 merged:3  LEFT     left=0.68 right=0.31
 ```
 
-対象は、left と right で違いがあり（`CHANGED`）、マージした結果にもあるメンバー。結果にないものは `missingInMerged()` に入る。
+対象は、left と right で違いがあり（`CHANGED`）、マージした結果にもあるメンバー。結果にないものは `mergedNiNai()` に入る。
 
 差分ブロックは left と right の行の差分 1 つ。前後の同じ行をマージした結果の中で探し、その間をその差分ブロックに対応する行とする。
-隣の行がマージした結果にないときは、範囲を外側へ広げて比べる（`widened()` が true）。
+隣の行がマージした結果にないときは、範囲を外側へ広げて比べる（`hirogeta()` が true）。
 差分ブロックの外（left と right で同じ行）を手動で書き換えた場合は、調査の対象にならない。
 
-判定は `choice()` で取る。しきい値は `Options.defaults().thresholds(0.2, 0.1)` で変える。
+判定は `choice()` で取る。しきい値は `Options.defaults().shikiichi(0.2, 0.1)` で変える。
 
 | 値 | 意味 |
 |---|---|
@@ -302,7 +302,7 @@ review.csv();
 TF-IDF とコサイン類似度を、ライブラリを使わずに計算している。
 
 - 単語として数えるのは Java の字句（識別子、予約語、リテラル、演算子）。かっこ・セミコロン・カンマ・ピリオドは数えない。
-  コメントは既定で数えない（`Options.commentsAsTerms(true)` で、コメントの中の単語も数える）。
+  コメントは既定で数えない（`Options.commentMoFukumu(true)` で、コメントの中の単語も数える）。
 - 文書は left と right のメンバー 1 つずつ。`idf = ln((1 + 文書数) / (1 + その単語を含む文書数)) + 1`。
 - 単独でも使える（`Similarity.tfidf(left, right).score("a(x);", "a(y);")`、`idf("x")`）。
 
@@ -313,8 +313,8 @@ TF-IDF とコサイン類似度を、ライブラリを使わずに計算して�
 | `names(left, right)` | `left` / `right` | unified diff とレポートに出す名前 |
 | `context(n)` | 3 | unified diff で、違いの前後に出す行数 |
 | `algorithm(a)` | `MYERS` | 行の差分の方式。`MYERS_LINEAR_SPACE` はメモリを抑えた版 |
-| `thresholds(low, margin)` | 0.2 / 0.1 | `NEITHER` と `UNCLEAR` のしきい値 |
-| `commentsAsTerms(b)` | false | 類似度の計算にコメントの単語を含める |
+| `shikiichi(low, margin)` | 0.2 / 0.1 | `NEITHER` と `UNCLEAR` のしきい値 |
+| `commentMoFukumu(b)` | false | 類似度の計算にコメントの単語を含める |
 
 java-diff-utils の本体 jar に入っている差分の方式は Myers 法の 2 種類だけ（histogram 法は別モジュールで、JGit が要る）。
 

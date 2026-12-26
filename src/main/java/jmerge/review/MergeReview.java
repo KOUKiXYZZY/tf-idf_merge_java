@@ -72,7 +72,7 @@ public final class MergeReview {
     }
 
     /** left と right で違いがあるが、マージした結果にないメンバー。 */
-    public List<String> missingInMerged() {
+    public List<String> mergedNiNai() {
         return Compat.copyOf(missing);
     }
 
@@ -198,7 +198,7 @@ public final class MergeReview {
                 } else {
                     sb.append(String.format(Locale.ROOT, "left=%.2f right=%.2f", h.leftScore(), h.rightScore()));
                 }
-                if (h.widened()) {
+                if (h.hirogeta()) {
                     sb.append("  （範囲を広げて比較）");
                 }
                 sb.append('\n');

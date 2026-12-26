@@ -40,8 +40,8 @@ public final class FieldEdit {
     }
 
     /** このフィールドを囲んでいるクラス（インターフェース、enum、record）の名前。 */
-    public String enclosingClassName() {
-        return JavaSource.enclosingClassName(context);
+    public String kakomuClassName() {
+        return JavaSource.kakomuClassName(context);
     }
 
     /** 元の記述（型から ; まで。修飾子は含まない）。 */

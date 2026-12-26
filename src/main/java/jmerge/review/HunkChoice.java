@@ -15,7 +15,7 @@ import java.util.List;
  * @param leftScore   left との類似度（0 から 1）
  * @param rightScore  right との類似度（0 から 1）
  * @param choice      判定
- * @param widened     差分ブロックの隣の行がマージした結果になく、範囲を広げて比べた
+ * @param hirogeta    差分ブロックの隣の行がマージした結果になく、範囲を広げて比べた
  */
 @lombok.Value
 public class HunkChoice {
@@ -29,5 +29,5 @@ public class HunkChoice {
     double leftScore;
     double rightScore;
     Choice choice;
-    boolean widened;
+    boolean hirogeta;
 }

@@ -178,7 +178,7 @@ public final class AstExpressions {
     }
 
     /** 式の前の部分（{@code a.b} の a、{@code obj.foo()} の obj）。. のない形なら null。 */
-    static ParserRuleContext scope(ParserRuleContext expression) {
+    static ParserRuleContext maeNoShiki(ParserRuleContext expression) {
         if (expression instanceof JavaParser.MemberReferenceExpressionContext) {
             return ((JavaParser.MemberReferenceExpressionContext) expression).expression();
         }
