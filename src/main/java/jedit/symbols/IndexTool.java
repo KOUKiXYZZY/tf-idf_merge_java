@@ -34,13 +34,16 @@ public final class IndexTool {
                     jdk = true;
                     break;
                 case "--jar":
-                    jars.addAll(jarsIn(java.nio.file.Paths.get(args[++i])));
+                    i++;
+                    jars.addAll(jarsIn(java.nio.file.Paths.get(args[i])));
                     break;
                 case "--src":
-                    sources.add(java.nio.file.Paths.get(args[++i]));
+                    i++;
+                    sources.add(java.nio.file.Paths.get(args[i]));
                     break;
                 case "--show":
-                    show.add(args[++i]);
+                    i++;
+                    show.add(args[i]);
                     break;
                 default:
                     throw new IllegalArgumentException("unknown option: " + args[i]);

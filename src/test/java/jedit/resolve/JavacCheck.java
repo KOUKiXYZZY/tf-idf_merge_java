@@ -69,9 +69,11 @@ public final class JavacCheck {
         List<Path> files = new ArrayList<>();
         for (int i = 1; i < args.length; i++) {
             if (args[i].equals("--cp")) {
-                classpath = args[++i];
+                i++;
+                classpath = args[i];
             } else if (args[i].equals("--show")) {
-                show = Integer.parseInt(args[++i]);
+                i++;
+                show = Integer.parseInt(args[i]);
             } else {
                 files.addAll(ResolveTool.javaFiles(java.nio.file.Paths.get(args[i])));
             }
